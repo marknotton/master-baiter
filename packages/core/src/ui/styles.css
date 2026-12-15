@@ -1,0 +1,7 @@
+@import "tailwindcss";
+@source "./";
+
+html, body, #root { height: 100%; }
+body { margin: 0; background: #0f1115; color: #f2f2f2; font-family: system-ui, sans-serif; }
+
+#root { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
