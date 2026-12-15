@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import logo from "./assets/logo.png"
 
 // ── Inline icon set (16px, stroke follows text colour) ────
 function Icon({ children }: { children: ReactNode }) {
@@ -43,17 +44,4 @@ export const CloseIcon = () => (
   </Icon>
 )
 
-export const Logo = ({ size = 20 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-    <rect width="32" height="32" rx="8" fill="var(--accent)" />
-    <path d="M16 6l10 10-10 10L6 16z" fill="var(--on-accent)" />
-    <path
-      d="M12.5 16l2.5 2.5 4.5-4.5"
-      stroke="var(--accent)"
-      strokeWidth="2"
-      fill="none"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-)
+export const Logo = ({ size = 20 }: { size?: number }) => <img src={logo} width={size} height={size} alt="" />
