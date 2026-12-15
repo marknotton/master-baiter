@@ -1,30 +1,38 @@
 {
   "name": "master-baiter",
   "private": true,
-  "workspaces": [
-    "packages/*",
-    "apps/*"
-  ],
+  "version": "0.1.0",
+  "type": "module",
   "scripts": {
-    "typecheck": "yarn workspaces run typecheck",
-    "build:extension": "yarn workspace @mb/extension build",
-    "build:android": "yarn workspace @mb/android build",
-    "test": "yarn workspace @mb/core test"
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "build:web": "tsc && APP_BASE=/master-baiter/ vite build",
+    "build:extension": "tsc && vite build --config vite.extension.config.ts",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
+  },
+  "packageManager": "yarn@4.19.0+sha512.2cb9e5a36f7f11f2bc6ff444830d87368d419e0d83b6a0fb6077d3e6fed0f476c9514dff4ba4d84b049bd34ef32954e550f264ad2fbbfebcba6c89e869530bba",
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-clipboard-manager": "^2.5.0",
+    "@tauri-apps/plugin-http": "^2.10.0",
+    "@tauri-apps/plugin-opener": "^2.7.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/chrome": "^0.3.10",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "jsdom": "^31.3.0",
-    "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
-    "vite": "^8.4.4",
+    "vite": "^8.4.3",
     "vitest": "^5.1.2"
-  },
-  "dependencies": {
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
   }
 }

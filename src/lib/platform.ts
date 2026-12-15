@@ -1,0 +1,125 @@
+// The ONLY file (plus tauri.ts) that knows which runtime we are in.
+// Runtimes: Tauri (Android/desktop), Chrome extension, plain browser/PWA.
+import type { Fetcher } from "./types"
+import { DEFAULT_SETTINGS, sanitiseAppSettings } from "./settings"
+import type { AppSettings } from "./types"
+import { errorMessage, loadSettingsFile, saveSettingsFile } from "./tauri"
+
+export const REPO_URL = "https://github.com/marknotton/master-baiter"
+export const DOWNLOAD_URL = `${REPO_URL}/releases/latest`
+
+export const isDesktop = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window
+export const isExtension = typeof chrome !== "undefined" && !!chrome.runtime?.id
+
+const KEY = "master-baiter:settings"
+
+// ── Fetching ────
+// Tauri's HTTP plugin runs in Rust (no CORS, real final URL). The extension has host permissions,
+// so plain fetch works. A normal web page can't read other sites, so the search fallback does the work.
+export const fetcher: Fetcher = async (url, headers) => {
+  const doFetch = isDesktop ? (await import("@tauri-apps/plugin-http")).fetch : fetch
+  const res = await doFetch(url, { headers, redirect: "follow" })
+  return {
+    url: res.url || url,
+    status: res.status,
+    text: await res.text(),
+    contentType: res.headers.get("content-type") ?? "",
+  }
+}
+
+// ── Settings ────
+export async function loadSettings(): Promise<AppSettings> {
+  try {
+    if (isDesktop) {
+      const json = await loadSettingsFile()
+      return sanitiseAppSettings(json ? JSON.parse(json) : null)
+    }
+    if (isExtension) return sanitiseAppSettings(await chrome.storage.local.get(Object.keys(DEFAULT_SETTINGS)))
+    return sanitiseAppSettings(JSON.parse(localStorage.getItem(KEY) ?? "null"))
+  } catch {
+    return DEFAULT_SETTINGS
+  }
+}
+
+export async function saveSettings(settings: AppSettings): Promise<void> {
+  try {
+    if (isDesktop) await saveSettingsFile(JSON.stringify(settings, null, 2))
+    else if (isExtension) await chrome.storage.local.set(settings)
+    else localStorage.setItem(KEY, JSON.stringify(settings))
+  } catch (e) {
+    console.error(errorMessage(e))
+  }
+}
+
+// ── Clipboard ────
+export async function readClipboard(): Promise<string> {
+  try {
+    if (isDesktop) return (await (await import("@tauri-apps/plugin-clipboard-manager")).readText()) ?? ""
+    return await navigator.clipboard.readText()
+  } catch {
+    return ""
+  }
+}
+
+// ── Where does the link come from? ────
+type ShareBridge = { consume: () => string; wantsClipboard: () => boolean }
+
+// Android: the share sheet hands text to MainActivity (see scripts/patch-android.mjs), which exposes it here
+const bridge = () => (window as unknown as { MasterBaiterShare?: ShareBridge }).MasterBaiterShare
+
+function takeShared(): string | null {
+  return bridge()?.consume() || null
+}
+
+// The launcher shortcut "Beat clipboard" asks for the clipboard explicitly
+async function takeShortcutClipboard(): Promise<string | null> {
+  if (!bridge()?.wantsClipboard()) return null
+  const clip = await readClipboard()
+  return /https?:\/\//i.test(clip) ? clip : null
+}
+
+export async function initialInput(): Promise<string | null> {
+  // The extension popup opens with ?url= from the context menu, otherwise the active tab
+  if (isExtension) {
+    const fromQuery = new URLSearchParams(location.search).get("url")
+    if (fromQuery) return fromQuery
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
+    return tab?.url?.startsWith("http") ? tab.url : null
+  }
+  const shared = takeShared() ?? (await takeShortcutClipboard())
+  if (shared) return shared
+  // Otherwise whatever link is on the clipboard (Tauri only: browsers prompt for permission)
+  if (isDesktop) {
+    const clip = await readClipboard()
+    return /https?:\/\//i.test(clip) ? clip : null
+  }
+  const fromQuery = new URLSearchParams(location.search).get("url") ?? new URLSearchParams(location.search).get("text")
+  return fromQuery
+}
+
+// Fires when a link is shared while the app is already open, or the app is brought back to the front
+export function listenForInput(fn: (input: string) => void): () => void {
+  const onShare = async () => {
+    const shared = takeShared() ?? (await takeShortcutClipboard())
+    if (shared) fn(shared)
+  }
+  const onVisible = async () => {
+    if (document.visibilityState !== "visible") return
+    const shared = takeShared()
+    if (shared) return fn(shared)
+    if (!isDesktop) return
+    const clip = await readClipboard()
+    if (/https?:\/\//i.test(clip)) fn(clip)
+  }
+  window.addEventListener("mb-share", onShare)
+  document.addEventListener("visibilitychange", onVisible)
+  return () => {
+    window.removeEventListener("mb-share", onShare)
+    document.removeEventListener("visibilitychange", onVisible)
+  }
+}
+
+export const openExternal = async (url: string) => {
+  if (isDesktop) await (await import("@tauri-apps/plugin-opener")).openUrl(url)
+  else window.open(url, "_blank", "noopener")
+}

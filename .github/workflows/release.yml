@@ -1,0 +1,47 @@
+name: Release
+# workflow_dispatch ONLY. Never trigger this on tags or on a release being published:
+# publishing creates the tag, which would start a second build and upload mismatched files.
+# Run it once from the Actions tab: it builds the Android APK and the Chrome extension
+# and publishes both on a GitHub Release for sideloading.
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: aarch64-linux-android }
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - run: corepack enable
+      - run: yarn install --immutable
+      - run: yarn test
+
+      - name: Chrome extension
+        run: |
+          yarn build:extension
+          (cd dist-extension && zip -qr ../master-baiter-extension.zip .)
+
+      - name: Android APK
+        run: |
+          export NDK_HOME="$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)"
+          yarn tauri android init --ci
+          node scripts/patch-android.mjs
+          yarn tauri android build --apk --debug --target aarch64
+          APK="$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -1)"
+          cp "$APK" master-baiter.apk
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          gh release create "v$VERSION" master-baiter.apk master-baiter-extension.zip \
+            --title "Master Baiter v$VERSION" \
+            --notes "Android: download master-baiter.apk and sideload it. Chrome: unzip master-baiter-extension.zip, open chrome://extensions, turn on Developer mode, Load unpacked. Both ask for your OpenAI API key on first launch."

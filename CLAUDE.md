@@ -1,0 +1,27 @@
+# Master Baiter
+
+Give it a link, get only the answer the clickbait headline was teasing. Ships as an Android app (Tauri v2 mobile, sideloaded) and a Chrome extension, both published on GitHub Releases by `release.yml`. No Mac/Windows desktop release wanted. One React codebase (a web/PWA build still works but isn't deployed).
+
+## Stack and conventions
+- Tauri v2 (Rust shell) + React 19 + TypeScript strict + Vite + Yarn 4 (node-modules linker). Plain CSS with custom-property tokens in `src/styles.css`. No UI framework, no Tailwind, inline SVG icons (`src/icons.tsx`).
+- Code style: NO semicolons, double quotes, 2-space indent (Prettier config in `.prettierrc`). Small files in `src/lib` (logic), `src/components`, `src/hooks`. Section banner comments like `// ── Title ────`. Comments explain why.
+- UI copy: British English, sentence case, plain and friendly. Errors say what happened and what to do.
+- Rust only does what the webview can't (settings file). Everything else is TypeScript so web and extension get it too.
+- `src/lib/platform.ts` and `src/lib/tauri.ts` are the only files that know the runtime (Tauri / extension / browser).
+- Version lives in `package.json` (tauri.conf.json points at it). Bump `src-tauri/Cargo.toml` to match.
+- Commit straight to main in the owner's workflow. Tell the human to `yarn install` after pulling a commit that adds dependencies.
+
+## How the answer works
+`src/lib/baiter.ts`: resolve link (`resolve.ts`: Google redirects, Reddit link/share URLs) -> fetch and clean page (`extract.ts`) -> OpenAI with the prompt in `prompt.ts` (`openai.ts`) -> fall back to OpenAI web search when the page can't be read.
+
+## Android share target
+`src-tauri/gen` is generated and gitignored. After `yarn tauri android init`, run `node scripts/patch-android.mjs` to add the share intent, the long-press "Beat clipboard" launcher shortcut and the `window.MasterBaiterShare` bridge. UNTESTED on a device so far. The APK is a debug build because debug-signed APKs install without a keystore.
+
+## Gotchas
+- `release.yml` must NEVER run on tags (double build = broken updater signatures if an updater is added later).
+- `mainBinaryName` must be set or the bundle uses the lowercase crate name.
+- Unsigned Mac app: `xattr -dr com.apple.quarantine "/Applications/Master Baiter.app"`.
+- localStorage can throw: always try/catch.
+- Vite base for Pages must match the repo name (`build:web`).
+- Cloud/AI containers: corepack behind a proxy needs `NODE_USE_ENV_PROXY=1 COREPACK_NPM_REGISTRY=https://registry.npmjs.org`. They can't push tags, publish releases or set secrets.
+- Vite 8 minifies with oxc: don't set `minify: "esbuild"`.
