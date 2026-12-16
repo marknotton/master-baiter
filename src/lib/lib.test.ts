@@ -245,3 +245,22 @@ describe("thumbnails and link picking", () => {
     ])
   })
 })
+
+// ── Already beaten ────
+import { beatenKey, beatenKeys } from "./beaten"
+
+describe("beatenKey", () => {
+  it("treats every YouTube shape of one video as the same page", () => {
+    const k = beatenKey("https://youtu.be/dQw4w9WgXcQ?t=5")
+    expect(beatenKey("https://www.youtube.com/watch?v=dQw4w9WgXcQ&pp=abc&list=x")).toBe(k)
+    expect(beatenKey("https://www.youtube.com/shorts/dQw4w9WgXcQ")).toBe(k)
+  })
+  it("only mirrors finished cards", () => {
+    expect(
+      beatenKeys([
+        { original: "https://a.com/x?utm_source=z", status: "done", source: "https://a.com/x" },
+        { original: "https://b.com/y", status: "pending" },
+      ]),
+    ).toEqual(["a.com/x"])
+  })
+})

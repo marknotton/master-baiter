@@ -3,10 +3,11 @@ import { beatMany, type Job, type Outcome } from "../lib/baiter"
 import { fetchArticle } from "../lib/fetchPage"
 import { askConsensus, askDetail } from "../lib/openai"
 import { loadHistory, newId, saveHistory, type Entry } from "../lib/history"
-import { fetcher, runtimeLabel, tabTranscript } from "../lib/platform"
+import { fetcher, runtimeLabel, shareBeaten, tabTranscript } from "../lib/platform"
 import { fetchComments } from "../lib/reddit"
 import type { AppSettings } from "../lib/types"
-import { normaliseUrl, parseUrls } from "../lib/urls"
+import { beatenKey, beatenKeys } from "../lib/beaten"
+import { parseUrls } from "../lib/urls"
 
 const WATCHDOG_MS = 120000 // nothing is allowed to sit on "working" longer than this
 const LOG_MAX = 80
@@ -47,7 +48,10 @@ export function useBaiter(settings: AppSettings, ready: boolean) {
       fromOtherWindow.current = false
       return
     }
-    const t = setTimeout(() => saveHistory(entries), 250)
+    const t = setTimeout(() => {
+      saveHistory(entries)
+      shareBeaten(beatenKeys(entries))
+    }, 250)
     return () => clearTimeout(t)
   }, [entries])
 
@@ -137,11 +141,11 @@ export function useBaiter(settings: AppSettings, ready: boolean) {
       const rerun: Entry[] = []
       const seen = new Set<string>()
       for (const original of urls) {
-        const key = normaliseUrl(original)
+        const key = beatenKey(original)
         if (seen.has(key)) continue
         seen.add(key)
         // Already checked (under any spelling, or as the page it led to)? Bring that card to the top instead of paying again
-        const hit = current.find((e) => normaliseUrl(e.original) === key || (e.source && normaliseUrl(e.source) === key))
+        const hit = current.find((e) => beatenKey(e.original) === key || (e.source && beatenKey(e.source) === key))
         if (hit) {
           reuse.push(hit)
           if (hit.status === "error") rerun.push(hit)

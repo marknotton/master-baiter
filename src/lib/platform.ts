@@ -121,6 +121,11 @@ export async function saveSettings(settings: AppSettings): Promise<void> {
   }
 }
 
+// ── Extension: tell the page hooks which links are already beaten ────
+export function shareBeaten(keys: string[]) {
+  if (isExtension) chrome.storage.local.set({ beatenKeys: keys }).catch(() => {})
+}
+
 // ── Clipboard ────
 export async function readClipboard(): Promise<string> {
   try {
