@@ -10,8 +10,5 @@
   "content_scripts": [
     { "matches": ["*://*.reddit.com/*", "*://*.youtube.com/*"], "js": ["content.js"], "run_at": "document_idle" }
   ],
-  "web_accessible_resources": [
-    { "resources": ["popup.html", "assets/*", "chunks/*", "popup.js"], "matches": ["*://*.reddit.com/*", "*://*.youtube.com/*"] }
-  ],
   "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" }
 }

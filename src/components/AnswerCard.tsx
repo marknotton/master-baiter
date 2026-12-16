@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { LinkIcon } from "../icons"
-import { debugReport, type Entry } from "../lib/history"
+import { aiPrompt, debugReport, type Entry } from "../lib/history"
 import { openExternal, runtimeLabel } from "../lib/platform"
 import { Favicon } from "./Favicon"
 import { Menu } from "./Menu"
@@ -189,6 +189,11 @@ export function AnswerCard({ entry, model, hero, onDelete, onRetry, onExpand, on
             {
               label: copied === "answer" ? "Copied" : "Copy answer",
               onSelect: () => copy("answer", entry.answer ?? ""),
+              hidden: entry.status !== "done",
+            },
+            {
+              label: copied === "prompt" ? "Copied" : "Copy AI prompt",
+              onSelect: () => copy("prompt", aiPrompt(entry)),
               hidden: entry.status !== "done",
             },
             { label: debug ? "Hide debug info" : "Show debug info", onSelect: () => setDebug((v) => !v), hidden: !entry.log?.length },

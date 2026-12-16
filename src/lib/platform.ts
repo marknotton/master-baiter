@@ -200,10 +200,19 @@ export function listenForInput(fn: (input: string) => void): () => void {
     if (/https?:\/\//i.test(clip)) fn(clip)
   }
   window.addEventListener("mb-share", onShare)
+  // Extension popup already open when a new link arrives (right-click menu, page hooks): update live
+  const onStash = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+    const url = changes.pendingUrl?.newValue
+    if (area !== "session" || typeof url !== "string") return
+    chrome.storage.session.remove("pendingUrl")
+    fn(url)
+  }
+  if (isExtension) chrome.storage.onChanged.addListener(onStash)
   document.addEventListener("visibilitychange", onVisible)
   return () => {
     window.removeEventListener("mb-share", onShare)
     document.removeEventListener("visibilitychange", onVisible)
+    if (isExtension) chrome.storage.onChanged.removeListener(onStash)
   }
 }
 

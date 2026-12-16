@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { CloseIcon } from "../icons"
+import { Switch } from "./Switch"
 import { DOWNLOAD_URL, REPO_URL, exportRedditLogin, fetcher, isDesktop, isExtension, openExternal } from "../lib/platform"
 import { checkRedditLogin } from "../lib/reddit"
 import type { AppSettings, ThemeChoice } from "../lib/types"
@@ -36,6 +37,10 @@ export function SettingsDialog({ settings, update, onClose }: Props) {
     }
   }
 
+  const flip =
+    (k: "readerFallback" | "autoComments" | "redditButtons" | "youtubeButtons" | "autoFetchTab" | "useBrowserLogin") => (on: boolean) =>
+      update((s) => ({ ...s, [k]: on }))
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" role="dialog" aria-label="Settings" onClick={(e) => e.stopPropagation()}>
@@ -46,176 +51,158 @@ export function SettingsDialog({ settings, update, onClose }: Props) {
           </button>
         </div>
 
-        <div className="field">
-          <label htmlFor="mb-key">OpenAI API key</label>
-          <div className="row">
-            <input
-              id="mb-key"
-              className="grow"
-              type="password"
-              autoComplete="off"
-              placeholder="sk-…"
-              value={key}
-              onChange={(e) => setKey(e.target.value)}
-            />
-            <button
-              className="btn btn--primary"
-              disabled={saved || !key.trim()}
-              onClick={() => update((s) => ({ ...s, apiKey: key.trim() }))}
-            >
-              Save
-            </button>
+        <h3 className="set-title">OpenAI</h3>
+        <div className="set-card">
+          <div className="set-block">
+            <label htmlFor="mb-key" className="set-label">
+              API key
+            </label>
+            <div className="row">
+              <input
+                id="mb-key"
+                className="grow"
+                type="password"
+                autoComplete="off"
+                placeholder="sk-…"
+                value={key}
+                onChange={(e) => setKey(e.target.value)}
+              />
+              <button
+                className="btn btn--primary"
+                disabled={saved || !key.trim()}
+                onClick={() => update((s) => ({ ...s, apiKey: key.trim() }))}
+              >
+                Save
+              </button>
+            </div>
+            <small className={saved ? "saved" : "set-hint"}>
+              {saved
+                ? "✓ Saved on this device"
+                : key.trim()
+                  ? "Not saved yet. Press Save."
+                  : "Kept on this device only. Requests go straight to OpenAI."}
+            </small>
           </div>
-          <small className={saved ? "saved" : "text-3"}>
-            {saved
-              ? "✓ Saved on this device"
-              : key.trim()
-                ? "Not saved yet. Press Save."
-                : "Kept on this device only. Requests go straight to OpenAI."}
-          </small>
+          <div className="set-block">
+            <label htmlFor="mb-model" className="set-label">
+              Model
+            </label>
+            <input id="mb-model" value={settings.model} onChange={(e) => update((s) => ({ ...s, model: e.target.value }))} />
+            <small className="set-hint">Any OpenAI chat model. Smaller ones cost less.</small>
+          </div>
         </div>
 
-        <label className="field">
-          <span>Theme</span>
-          <select value={settings.theme} onChange={(e) => update((s) => ({ ...s, theme: e.target.value as ThemeChoice }))}>
-            <option value="system">System</option>
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-          </select>
-        </label>
+        <h3 className="set-title">Appearance</h3>
+        <div className="set-card">
+          <div className="set-row">
+            <div className="set-text">
+              <span className="set-label">Theme</span>
+            </div>
+            <select value={settings.theme} onChange={(e) => update((s) => ({ ...s, theme: e.target.value as ThemeChoice }))}>
+              <option value="system">System</option>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
+          </div>
+        </div>
 
-        <label className="field">
-          <span>Model</span>
-          <input value={settings.model} onChange={(e) => update((s) => ({ ...s, model: e.target.value }))} />
-          <small className="text-3">Any OpenAI chat model. Smaller ones cost less.</small>
-        </label>
+        <h3 className="set-title">Reading links</h3>
+        <div className="set-card">
+          <div className="set-row">
+            <div className="set-text">
+              <span className="set-label">Use a reader service for blocked pages</span>
+              <small className="set-hint">
+                Last resort before AI search. Sends just the link to r.jina.ai, which reads the page for free. Saves tokens.
+              </small>
+            </div>
+            <Switch label="Use a reader service for blocked pages" checked={settings.readerFallback} onChange={flip("readerFallback")} />
+          </div>
+        </div>
 
-        <label className="field field--check">
-          <input
-            type="checkbox"
-            checked={settings.readerFallback}
-            onChange={(e) => update((s) => ({ ...s, readerFallback: e.target.checked }))}
-          />
-          <span>
-            Use a reader service for blocked pages
-            <small className="text-3">
-              Last resort before AI search. Sends just the link to r.jina.ai, which reads the page for free. Saves tokens.
-            </small>
-          </span>
-        </label>
-
-        <label className="field field--check">
-          <input
-            type="checkbox"
-            checked={settings.autoComments}
-            onChange={(e) => update((s) => ({ ...s, autoComments: e.target.checked }))}
-          />
-          <span>
-            Summarise Reddit comments automatically
-            <small className="text-3">
-              Off by default. This costs extra API tokens on every Reddit post, so leave it off unless you want it. The button on each card
-              still works on demand.
-            </small>
-          </span>
-        </label>
-
-        {isExtension && (
-          <>
-            <label className="field field--check">
-              <input
-                type="checkbox"
-                checked={settings.redditButtons}
-                onChange={(e) => update((s) => ({ ...s, redditButtons: e.target.checked }))}
-              />
-              <span>
-                Add a Master Baiter hook to Reddit posts
-                <small className="text-3">
-                  Off by default. A small hook next to each post&apos;s time on Reddit lists. Click it to beat that post in a panel on the
-                  page.
-                </small>
-              </span>
-            </label>
-            <label className="field field--check">
-              <input
-                type="checkbox"
-                checked={settings.youtubeButtons}
-                onChange={(e) => update((s) => ({ ...s, youtubeButtons: e.target.checked }))}
-              />
-              <span>
-                Add a Master Baiter hook to YouTube thumbnails and Shorts
-                <small className="text-3">Off by default. Appears in the corner when you hover a thumbnail.</small>
-              </span>
-            </label>
-            <label className="field field--check">
-              <input
-                type="checkbox"
-                checked={settings.autoFetchTab}
-                onChange={(e) => update((s) => ({ ...s, autoFetchTab: e.target.checked }))}
-              />
-              <span>
-                Beat the current tab as soon as the popup opens
-                <small className="text-3">
-                  Off by default. The popup always fills the box with the tab&apos;s link, then you press Beat.
-                </small>
-              </span>
-            </label>
-          </>
-        )}
-
-        <section className="field">
-          <span>Reddit and YouTube login</span>
+        <h3 className="set-title">Reddit and YouTube</h3>
+        <div className="set-card">
+          <div className="set-row">
+            <div className="set-text">
+              <span className="set-label">Summarise Reddit comments automatically</span>
+              <small className="set-hint">
+                Costs extra API tokens on every Reddit post, so leave it off unless you want it. The button on each card still works on
+                demand.
+              </small>
+            </div>
+            <Switch label="Summarise Reddit comments automatically" checked={settings.autoComments} onChange={flip("autoComments")} />
+          </div>
           {isExtension && (
             <>
-              <label className="field--check row">
-                <input
-                  type="checkbox"
-                  checked={settings.useBrowserLogin}
-                  onChange={(e) => update((s) => ({ ...s, useBrowserLogin: e.target.checked }))}
-                />
-                <span>Use my Chrome login for Reddit and YouTube</span>
-              </label>
-              <div className="row wrap">
-                <button className="btn btn--sm btn--secondary" onClick={check} disabled={busy}>
-                  Check Reddit login
-                </button>
-                <button className="btn btn--sm btn--secondary" onClick={() => openExternal("https://www.reddit.com/login")}>
-                  Sign in to Reddit
-                </button>
-                <button className="btn btn--sm btn--secondary" onClick={copyForPhone}>
-                  Copy login for my phone
-                </button>
+              <div className="set-row">
+                <div className="set-text">
+                  <span className="set-label">Hook on Reddit posts</span>
+                  <small className="set-hint">A small hook next to each post&apos;s time on Reddit. Click it to beat that post.</small>
+                </div>
+                <Switch label="Hook on Reddit posts" checked={settings.redditButtons} onChange={flip("redditButtons")} />
               </div>
-              <small className="text-3">
-                This uses the accounts you're already signed in to in Chrome. To sign out, untick the box, or sign out of Reddit in Chrome
-                itself.
-              </small>
+              <div className="set-row">
+                <div className="set-text">
+                  <span className="set-label">Hook on YouTube thumbnails and Shorts</span>
+                  <small className="set-hint">A small hook in the corner of each thumbnail.</small>
+                </div>
+                <Switch label="Hook on YouTube thumbnails and Shorts" checked={settings.youtubeButtons} onChange={flip("youtubeButtons")} />
+              </div>
+              <div className="set-row">
+                <div className="set-text">
+                  <span className="set-label">Use my Chrome login</span>
+                  <small className="set-hint">
+                    Uses the Reddit and YouTube accounts you&apos;re signed in to in Chrome. To sign out, switch this off or sign out in
+                    Chrome.
+                  </small>
+                </div>
+                <Switch label="Use my Chrome login" checked={settings.useBrowserLogin} onChange={flip("useBrowserLogin")} />
+              </div>
             </>
           )}
-          {isDesktop && (
-            <>
-              <div className="row">
+          <div className="set-block">
+            <span className="set-label">Reddit login</span>
+            {isDesktop && (
+              <>
                 <input
-                  className="grow"
                   type="password"
                   autoComplete="off"
                   placeholder="Paste the Reddit login from the extension"
                   value={cookie}
                   onChange={(e) => setCookie(e.target.value)}
                 />
+                <small className={cookieSaved ? "saved" : "set-hint"}>
+                  {cookieSaved
+                    ? "✓ Saved on this device"
+                    : "Get it from the Chrome extension: Settings, then Copy login for my phone. Logins expire, so you may need to refresh it."}
+                </small>
+              </>
+            )}
+            <div className="stack">
+              {isDesktop && (
                 <button
-                  className="btn btn--primary"
+                  className="btn btn--secondary"
                   disabled={cookieSaved || !cookie.trim()}
                   onClick={() => update((s) => ({ ...s, redditCookie: cookie.trim() }))}
                 >
-                  Save
+                  Save Reddit login
                 </button>
-              </div>
-              <div className="row wrap">
-                <button className="btn btn--sm btn--secondary" onClick={check} disabled={busy}>
-                  Check Reddit login
-                </button>
+              )}
+              <button className="btn btn--secondary" onClick={check} disabled={busy}>
+                Check Reddit login
+              </button>
+              {isExtension && (
+                <>
+                  <button className="btn btn--secondary" onClick={() => openExternal("https://www.reddit.com/login")}>
+                    Sign in to Reddit
+                  </button>
+                  <button className="btn btn--secondary" onClick={copyForPhone}>
+                    Copy login for my phone
+                  </button>
+                </>
+              )}
+              {isDesktop && (
                 <button
-                  className="btn btn--sm btn--secondary"
+                  className="btn btn--secondary"
                   disabled={!settings.redditCookie && !cookie}
                   onClick={() => {
                     setCookie("")
@@ -225,19 +212,31 @@ export function SettingsDialog({ settings, update, onClose }: Props) {
                 >
                   Sign out (remove saved login)
                 </button>
-              </div>
-              <small className={cookieSaved ? "saved" : "text-3"}>
-                {cookieSaved
-                  ? "✓ Saved on this device"
-                  : "Get it from the Chrome extension: Settings > Copy login for my phone. Logins expire, so you may need to refresh it."}
-              </small>
-            </>
-          )}
-          {loginNote && <small aria-live="polite">{loginNote}</small>}
-          <small className="text-3">YouTube needs no login to read a video's title, description and chapters.</small>
-        </section>
+              )}
+            </div>
+            {loginNote && <small aria-live="polite">{loginNote}</small>}
+            <small className="set-hint">YouTube needs no login to read a video&apos;s title, description and chapters.</small>
+          </div>
+        </div>
 
-        <p className="text-3">
+        {isExtension && (
+          <>
+            <h3 className="set-title">Extension</h3>
+            <div className="set-card">
+              <div className="set-row">
+                <div className="set-text">
+                  <span className="set-label">Beat the current tab when the popup opens</span>
+                  <small className="set-hint">
+                    The popup always fills the box with the tab&apos;s link. This also presses Beat for you.
+                  </small>
+                </div>
+                <Switch label="Beat the current tab when the popup opens" checked={settings.autoFetchTab} onChange={flip("autoFetchTab")} />
+              </div>
+            </div>
+          </>
+        )}
+
+        <p className="set-about">
           Master Baiter v{__APP_VERSION__} ·{" "}
           <a href={REPO_URL} target="_blank" rel="noreferrer">
             Source

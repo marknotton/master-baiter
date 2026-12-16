@@ -87,3 +87,27 @@ export function usageLine(u?: Usage): string {
   if (!u) return "AI: not used (no tokens spent)"
   return `AI: ${u.model}, ${u.calls} request${u.calls === 1 ? "" : "s"}, ${u.input.toLocaleString()} tokens in, ${u.output.toLocaleString()} out, estimated cost ${formatCost(estimateCost(u.model, u.input, u.output))} (links sent together share one request)`
 }
+
+// ── "Copy AI prompt": everything known about a link, phrased so it can be pasted into any AI chat ────
+export function aiPrompt(e: Entry): string {
+  const link = e.source ?? e.original.match(/https?:\/\/\S+/)?.[0] ?? e.original
+  const parts = [
+    "I used a tool to skip the clickbait on a link and want to know more about it. Here is what it found.",
+    "",
+    `Title: ${e.title ?? "(unknown)"}`,
+    `Link: ${link}`,
+    e.reddit && e.reddit !== link ? `Reddit post: ${e.reddit}` : "",
+    "",
+    "Short answer:",
+    e.answer ?? "(none)",
+  ]
+  if (e.detail) parts.push("", "More detail:", e.detail)
+  if (e.comments) parts.push("", "What the top Reddit comments say:", e.comments)
+  // The article text is only kept for recent cards, and a short excerpt keeps the prompt cheap to paste
+  if (e.text) parts.push("", "Excerpt from the page:", e.text.slice(0, 1500))
+  parts.push(
+    "",
+    "Please tell me more about this: give useful background, say whether the claim holds up, and point out anything the summary may have missed.",
+  )
+  return parts.filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n")
+}

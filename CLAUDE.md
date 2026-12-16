@@ -20,7 +20,7 @@ Give it a link, get only the answer the clickbait headline was teasing. Ships as
 - Extension permissions now include `cookies` and `scripting`. None of this is live-tested (sandbox can't reach YouTube/Reddit).
 
 ## Page buttons and auto comments
-- `extension/content.ts` is a standalone content script (no imports, own build entry). With `redditButtons` / `youtubeButtons` on (default off, read from `chrome.storage.local`, live via `onChanged`) it injects a shadow-DOM hook after each `shreddit-post` timestamp and on YouTube thumbnails/Shorts. A click opens `popup.html?url=` in an iframe panel on the page (needs `web_accessible_resources`). Untested on the real sites.
+- `extension/content.ts` is a standalone content script (no imports, own build entry). With `redditButtons` / `youtubeButtons` on (default off, read from `chrome.storage.local`, live via `onChanged`) it injects a shadow-DOM hook after each `shreddit-post` timestamp and on YouTube thumbnails/Shorts. A click messages `background.ts`, which stores `pendingUrl` in session storage and tries `chrome.action.openPopup()`, falling back to a small popup window (focused and reused if open). The popup listens to `storage.onChanged` so it updates live. YouTube hooks are always visible (hover was unreliable). Untested on the real sites.
 - `autoComments` (default off) makes `useBaiter` run the Reddit comment summary straight after a Reddit post is answered (extra tokens). YouTube comments are not implemented.
 
 ## Android share target
