@@ -205,18 +205,24 @@ a { color: var(--accent-ink); }
 .is-options .modal__head .btn { display: none; }
 
 /* Thumbnail across the top: fixed height, cropped to fit. Starts after the status stripe. */
-.answer__thumb { margin: calc(-1 * var(--pt)) -14px 0 calc(5px - var(--pl)); width: calc(100% + var(--pl) + 14px - 5px); height: 140px; object-fit: cover; background: var(--surface-2); border-radius: 0 var(--radius) 0 0; display: block; }
-.answer--hero .answer__thumb { height: 180px; }
 .is-options .modal { width: 100%; }
 
-/* ── Full-screen tab: every card in a wide, responsive grid ── */
+/* ── Full-screen tab: a header, search and a masonry of cards ── */
+.is-full, .is-full body { height: auto; overflow: auto; }
 .is-full body { width: auto; min-height: 100vh; }
-.is-full .app { max-width: 1500px; min-height: 100vh; }
-.is-full #root { max-height: none; }
-.is-full .feed { padding: 16px 24px; }
-.history--grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 18px; align-items: start; }
+.is-full #root { position: static; height: auto; max-height: none; overflow: visible; }
+.is-full .app { max-width: 1600px; min-height: 100vh; }
+.is-full .feed { padding: 16px 24px 24px; }
+.fullbar { position: sticky; top: 0; z-index: 7; display: flex; align-items: center; gap: 16px; padding: 12px 24px; background: var(--bg); border-bottom: 1px solid var(--border); }
+.fullbar__brand { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.fullbar__heading { color: var(--text-3); font-size: 13px; padding-left: 10px; border-left: 1px solid var(--border-input); }
+.fullbar__search { flex: 1; max-width: 520px; margin-left: auto; }
+.history--masonry { display: block; column-width: 380px; column-gap: 18px; }
+.history--masonry .answer { break-inside: avoid; margin-bottom: 18px; }
 .is-full .answer__text { font-size: 17px; }
 .is-full .answer__prose, .is-full .answer__detail { font-size: 15px; }
-.is-full .answer__thumb { height: 190px; }
 .is-full .footer { justify-content: center; }
 .is-full .footer textarea { max-width: 760px; }
+@media (max-width: 720px) { .fullbar__heading { display: none; } }
+.answer__thumb { margin: calc(-1 * var(--pt)) -14px 0 calc(5px - var(--pl)); width: calc(100% + var(--pl) + 14px - 5px); aspect-ratio: 16 / 9; object-fit: cover; background: var(--surface-2); border-radius: 0 var(--radius) 0 0; display: block; }
+.answer__comments { margin-block: 10px; }

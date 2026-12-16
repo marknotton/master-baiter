@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { AnswerCard } from "./components/AnswerCard"
-import { ExpandIcon, GearIcon, Logo } from "./icons"
+import { GearIcon, Logo } from "./icons"
 import { SettingsDialog } from "./components/SettingsDialog"
 import { useAppSettings } from "./hooks/useAppSettings"
 import { useBaiter } from "./hooks/useBaiter"
@@ -22,6 +22,7 @@ export function App() {
   const [notice, setNotice] = useState("")
   const [showSettings, setShowSettings] = useState(false)
   const box = useRef<HTMLTextAreaElement>(null)
+  const [query, setQuery] = useState("")
   const settingsRef = useRef(settings)
   settingsRef.current = settings
 
@@ -80,25 +81,35 @@ export function App() {
   if (optionsPage) return settingsDialog
 
   const [latest, ...older] = entries
+  // Search matches the title, answer, link and website name
+  const needle = query.trim().toLowerCase()
+  const shown = needle
+    ? entries.filter((e) => [e.title, e.answer, e.detail, e.comments, e.original, e.source].some((v) => v?.toLowerCase().includes(needle)))
+    : entries
 
   return (
     <main className="app">
-      {/* The extension opens settings from its right-click Options entry. Everywhere else there is no right-click, so a gear. */}
-      {isExtension && !fullPage && (
-        <div className="app__top">
-          <button
-            className="btn btn--icon btn--ghost"
-            aria-label="Open full screen"
-            title="Open full screen"
-            onClick={() => {
-              chrome.tabs.create({ url: chrome.runtime.getURL("popup.html?full=1") })
-              window.close()
-            }}
-          >
-            <ExpandIcon />
+      {fullPage && (
+        <header className="fullbar">
+          <div className="fullbar__brand">
+            <Logo size={28} />
+            <strong>Master Baiter</strong>
+            <span className="fullbar__heading">Everything you&apos;ve beaten</span>
+          </div>
+          <input
+            className="fullbar__search"
+            type="search"
+            value={query}
+            placeholder="Search by keyword or website"
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label="Search your history"
+          />
+          <button className="btn btn--icon btn--ghost" aria-label="Settings" title="Settings" onClick={() => setShowSettings(true)}>
+            <GearIcon />
           </button>
-        </div>
+        </header>
       )}
+      {/* The extension opens settings from its right-click Options entry. Everywhere else there is no right-click, so a gear. */}
       {!isExtension && (
         <div className="app__top">
           <button className="btn btn--icon btn--ghost" aria-label="Settings" onClick={() => setShowSettings(true)}>
@@ -111,8 +122,9 @@ export function App() {
         {notice && <p className="notice notice--error">{notice}</p>}
 
         {fullPage && entries.length > 0 ? (
-          <section className="history history--grid">
-            {entries.map((e) => (
+          <section className="history history--masonry">
+            {shown.length === 0 && <p className="text-2">Nothing matches &ldquo;{query}&rdquo;.</p>}
+            {shown.map((e) => (
               <AnswerCard
                 key={e.id}
                 entry={e}
@@ -145,7 +157,7 @@ export function App() {
           </div>
         )}
 
-        {older.length > 0 && (
+        {!fullPage && older.length > 0 && (
           <>
             <hr className="divider" />
             <section className="history">
@@ -179,7 +191,7 @@ export function App() {
           ref={box}
           rows={1}
           value={input}
-          placeholder="Paste a link, or any text with links in it"
+          placeholder="Beat the Bait"
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
