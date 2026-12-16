@@ -235,3 +235,5 @@ a { color: var(--accent-ink); }
 
 /* Chrome ignores the mouse wheel on this page while overscroll-behavior is none (found in a real extension tab) */
 .is-full, .is-full body, .is-full #root { overscroll-behavior: auto; }
+/* Full page: a strong blue backdrop so the settings dialog clearly stands apart from the cards */
+.is-full .modal-backdrop { background: rgba(8, 36, 110, 0.82); backdrop-filter: blur(3px); }
