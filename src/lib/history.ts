@@ -1,3 +1,6 @@
+import { estimateCost, formatCost } from "./pricing"
+import type { Usage } from "./types"
+
 // ── Local history ────
 // Stored on the device (localStorage) and capped so it never grows without limit.
 export type EntryStatus = "pending" | "done" | "error"
@@ -15,6 +18,7 @@ export type Entry = {
   /** The article text the answer came from, kept for recent cards so "Show more" needs no re-fetch */
   text?: string
   via?: string
+  usage?: Usage
   status: EntryStatus
   step?: string
   error?: string
@@ -63,10 +67,16 @@ export function debugReport(e: Entry, ctx: { version: string; runtime: string; m
     `Link: ${e.original}`,
     e.source && e.source !== e.original ? `Resolved to: ${e.source}` : "",
     `Result: ${e.status === "error" ? `failed: ${e.error}` : e.status === "done" ? `answered via ${e.via}` : "still working"}`,
+    usageLine(e.usage),
     "",
     "What happened:",
     ...(e.log?.length ? e.log : ["(no log was recorded)"]),
   ]
     .filter((l, i, a) => l !== "" || a[i - 1] !== "")
     .join("\n")
+}
+
+export function usageLine(u?: Usage): string {
+  if (!u) return "AI: not used (no tokens spent)"
+  return `AI: ${u.model}, ${u.calls} request${u.calls === 1 ? "" : "s"}, ${u.input.toLocaleString()} tokens in, ${u.output.toLocaleString()} out, estimated cost ${formatCost(estimateCost(u.model, u.input, u.output))} (links sent together share one request)`
 }

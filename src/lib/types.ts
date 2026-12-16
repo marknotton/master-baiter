@@ -19,3 +19,6 @@ export type AppSettings = {
   /** Extension only: beat the current tab as soon as the popup opens (off: just fill in the box) */
   autoFetchTab: boolean
 }
+
+/** What the AI part of a card cost. Batched requests are split evenly between their links. */
+export type Usage = { model: string; input: number; output: number; calls: number }

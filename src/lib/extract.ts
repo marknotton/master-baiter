@@ -1,6 +1,6 @@
 import { Readability } from "@mozilla/readability"
 
-export type Article = { title: string; text: string }
+export type Article = { title: string; text: string; description?: string }
 
 // ── Reader-style extraction, done in code so the model only ever sees the article ────
 // Order: JSON-LD article body (cleanest) -> Readability -> plain paragraph scrape
@@ -40,10 +40,32 @@ function fromJsonLd(doc: Document): string {
   return ""
 }
 
+// Headline-level facts from structured data: often enough to answer when the body is walled off
+function jsonLdDescription(doc: Document): string {
+  for (const s of Array.from(doc.querySelectorAll('script[type="application/ld+json"]'))) {
+    try {
+      const walk = (n: unknown): string => {
+        if (Array.isArray(n)) return n.map(walk).find(Boolean) ?? ""
+        if (n && typeof n === "object") {
+          const o = n as Record<string, unknown>
+          if (typeof o.description === "string" && o.description.length > 40) return o.description
+          return walk(o["@graph"]) || ""
+        }
+        return ""
+      }
+      const d = walk(JSON.parse(s.textContent ?? ""))
+      if (d) return d
+    } catch {
+      // Malformed JSON-LD, ignore
+    }
+  }
+  return ""
+}
+
 export function extractPage(html: string, url = "https://example.com/"): Article {
   const doc = new DOMParser().parseFromString(html, "text/html")
   const meta = (p: string) => doc.querySelector(`meta[property="${p}"],meta[name="${p}"]`)?.getAttribute("content")?.trim() ?? ""
-  const description = meta("og:description") || meta("description")
+  const description = meta("og:description") || meta("description") || meta("twitter:description") || jsonLdDescription(doc)
   const metaTitle = meta("og:title") || meta("twitter:title")
 
   // Readability edits the document, so give it a clone and keep the original for JSON-LD
@@ -75,7 +97,7 @@ export function extractPage(html: string, url = "https://example.com/"): Article
   text = compact(text)
   // A meta description is often the answer itself, so keep it when the body doesn't repeat it
   if (description && !text.includes(description.slice(0, 40))) text = `${description}\n${text}`
-  return { title: best, text }
+  return { title: best, text, description }
 }
 
 /** Trim to a budget without cutting mid-sentence if we can help it */

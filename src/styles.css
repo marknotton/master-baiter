@@ -111,7 +111,7 @@ a { color: var(--accent-ink); }
 .empty p { max-width: 280px; }
 
 /* Pinned input: solid so cards scrolling underneath never show through */
-.footer { position: sticky; bottom: 0; z-index: 6; display: flex; gap: 8px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 2px solid var(--accent); }
+.footer { position: sticky; bottom: 0; z-index: 6; display: flex; gap: 8px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--border-input); }
 .footer input { flex: 1; }
 
 /* ── Buttons ────────────────────────────────────────────────── */
@@ -130,13 +130,16 @@ a { color: var(--accent-ink); }
 .answer--pending { --status: var(--warning); }
 .answer--error { --status: var(--error); }
 .answer__main { display: flex; flex-direction: column; gap: 4px; }
-.answer__text { font-size: 16px; line-height: 1.4; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+.answer__text { font-size: 15px; line-height: 1.4; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+.answer__prose { display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
+.answer__time { font-size: 11px; color: var(--text-3); white-space: nowrap; }
+.answer a, .answer__detail a { color: var(--accent-ink); }
 .answer__heading { font-size: 12px; line-height: 1.35; color: var(--text-3); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .answer__status { font-size: 15px; color: var(--text-2); }
 .answer__problem { color: var(--error); font-weight: 600; }
 .answer__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .answer--hero { padding: 20px 14px 12px 20px; }
-.answer--hero .answer__text { font-size: 22px; line-height: 1.35; }
+.answer--hero .answer__text { font-size: 18px; line-height: 1.35; }
 .answer--hero .answer__heading { font-size: 13px; }
 .answer--hero .answer__status { font-size: 20px; }
 .answer__detail { display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.55; color: var(--text-2); }

@@ -3,10 +3,11 @@ import { describe, expect, it } from "vitest"
 import { beatMany, type Outcome } from "./baiter"
 import { cleanTitle, extractPage, parseFeed, parseReader } from "./extract"
 import { fetchArticle } from "./fetchPage"
-import { parseLines } from "./openai"
+import { cleanSearchReply, parseLines } from "./openai"
 import { extractUrl, resolveUrl } from "./resolve"
 import { DEFAULT_SETTINGS } from "./settings"
 import type { Fetcher } from "./types"
+import { splitAnswer } from "../components/Prose"
 import { normaliseUrl, parseUrls } from "./urls"
 
 const mk =
@@ -134,5 +135,42 @@ describe("beatMany", () => {
     expect(calls).toHaveLength(1)
     expect(out.map((o) => (o.ok ? o.answer : o.error)).sort()).toEqual(["Blue", "Forty-two"])
     expect(calls[0].length).toBeLessThan(3500)
+  })
+})
+
+describe("round 4 fixes", () => {
+  const SHELL = `<html><head><meta property="og:title" content="Big story headline"><meta property="og:description" content="The publisher's own summary says the answer is forty-two pounds."></head><body><div id="app"></div></body></html>`
+
+  it("ignores fallbacks that return the same shell, and uses the page description last", async () => {
+    const f = mk({ "https://s.com/a": { text: SHELL }, "https://s.com/feed/": { text: SHELL }, "https://s.com/rss": { text: SHELL } })
+    const p = await fetchArticle("https://s.com/a", f, { readerFallback: false })
+    expect(p?.via).toBe("meta")
+    expect(p?.text).toContain("forty-two pounds")
+  })
+
+  it("only asks the archive after the reader has had its chance", async () => {
+    const order: string[] = []
+    const f: Fetcher = async (url) => {
+      order.push(url)
+      return { url, status: 404, text: "", contentType: "" }
+    }
+    await fetchArticle("https://s.com/a", f, { readerFallback: true })
+    expect(order.findIndex((u) => u.includes("r.jina.ai"))).toBeLessThan(order.findIndex((u) => u.includes("archive.org")))
+  })
+
+  it("treats 'unable to access' replies as failures and strips tracking", () => {
+    expect(cleanSearchReply("I'm unable to access the specific article you've linked due to website restrictions.")).toBeNull()
+    expect(cleanSearchReply("UNREADABLE")).toBeNull()
+    expect(cleanSearchReply("It costs £5 ([site.com](https://site.com/a?ito=1&utm_source=openai)).")).toBe("It costs £5.")
+    expect(cleanSearchReply("See [this](https://a.com/x?utm_source=openai)")).toBe("See [this](https://a.com/x)")
+  })
+
+  it("caps the headline sentence and keeps the rest as prose", () => {
+    const long = "The company is expected to " + "keep adding detail, ".repeat(12) + "before it finally ends. Second sentence here."
+    const { head, rest } = splitAnswer(long)
+    expect(head.length).toBeLessThanOrEqual(145)
+    expect(head.endsWith("…")).toBe(true)
+    expect(rest.startsWith("…")).toBe(true)
+    expect(splitAnswer("Short one. Then more.")).toEqual({ head: "Short one.", rest: "Then more." })
   })
 })

@@ -2,6 +2,9 @@ import { clip } from "./extract"
 import { DETAIL_PROMPT, SEARCH_PROMPT, SYSTEM_PROMPT } from "./prompt"
 import type { AppSettings } from "./types"
 
+export type OnUsage = (u: { input: number; output: number }) => void
+const noop = () => {}
+
 async function post(settings: AppSettings, path: string, body: unknown, ms = 30000) {
   if (!settings.apiKey) throw new Error("Add your OpenAI API key in settings, then try again.")
   // Abort the request itself, not just stop waiting for it
@@ -34,7 +37,8 @@ export async function askBatch(
   settings: AppSettings,
   items: Item[],
   maxChars: number,
-  log: (l: string) => void = () => {},
+  log: (l: string) => void = noop,
+  onUsage: OnUsage = noop,
 ): Promise<string[]> {
   const user = items.map((it, i) => `#${i + 1} ${it.title}\n${clip(it.text, maxChars)}`).join("\n\n")
   log(
@@ -50,6 +54,7 @@ export async function askBatch(
   })
   const reply = String(json.choices?.[0]?.message?.content ?? "")
   const u = json.usage
+  if (u) onUsage({ input: u.prompt_tokens ?? 0, output: u.completion_tokens ?? 0 })
   log(
     `OpenAI replied${u ? ` (${u.prompt_tokens} tokens in, ${u.completion_tokens} out)` : ""}: ${reply.replace(/\n/g, " | ").slice(0, 200)}`,
   )
@@ -74,7 +79,26 @@ export function parseLines(raw: string, count: number): string[] {
 }
 
 // ── Last resort: let OpenAI browse the page itself (costs more, so only when everything else failed) ────
-export async function askWithSearch(settings: AppSettings, url: string, log: (l: string) => void = () => {}): Promise<string> {
+// Returns null when the AI couldn't open the page. It tends to answer "I'm unable to access…" and then make something up,
+// and a made-up answer is worse than an honest failure.
+const REFUSAL =
+  /unable to (access|open|browse|retrieve|read)|can(?:'|’)?t (access|open|browse|read)|cannot (access|open|browse|read)|could(?:n'|n’)?t (access|open|read)|not able to (access|open|read)|don(?:'|’)?t have access|website restrictions|UNREADABLE/i
+
+// Tracking junk the AI's search tool adds to links, and its bracketed citations, which only add noise
+export function cleanSearchReply(raw: string): string | null {
+  const text = raw
+    .replace(/\s*\(\[[^\]]*\]\([^)]*\)\)/g, "")
+    .replace(/([?&])utm_source=openai(&amp;|&)?/g, (_m, sep, tail) => (tail ? sep : ""))
+    .trim()
+  return !text || REFUSAL.test(text) ? null : text
+}
+
+export async function askWithSearch(
+  settings: AppSettings,
+  url: string,
+  log: (l: string) => void = noop,
+  onUsage: OnUsage = noop,
+): Promise<string | null> {
   log("Asking OpenAI to search the page itself (this costs more tokens)")
   const json = await post(
     settings,
@@ -87,14 +111,30 @@ export async function askWithSearch(settings: AppSettings, url: string, log: (l:
     },
     60000,
   )
-  if (typeof json.output_text === "string") return json.output_text.trim()
-  const parts: string[] = []
-  for (const item of json.output ?? []) for (const c of item.content ?? []) if (c.type === "output_text") parts.push(c.text)
-  return parts.join("").trim()
+  const u = json.usage
+  if (u) onUsage({ input: u.input_tokens ?? 0, output: u.output_tokens ?? 0 })
+  let raw = typeof json.output_text === "string" ? json.output_text : ""
+  if (!raw) {
+    const parts: string[] = []
+    for (const item of json.output ?? []) for (const c of item.content ?? []) if (c.type === "output_text") parts.push(c.text)
+    raw = parts.join("")
+  }
+  const clean = cleanSearchReply(raw)
+  log(
+    clean
+      ? `Search answer: ${clean.slice(0, 160)}`
+      : `The AI couldn't open the page either: ${raw.trim().slice(0, 160) || "(empty reply)"}`,
+  )
+  return clean
 }
 
 // ── On demand: a paragraph or two of extra detail for one card ────
-export async function askDetail(settings: AppSettings, item: Item, log: (l: string) => void = () => {}): Promise<string> {
+export async function askDetail(
+  settings: AppSettings,
+  item: Item,
+  log: (l: string) => void = noop,
+  onUsage: OnUsage = noop,
+): Promise<string> {
   const user = `${item.title}\n${clip(item.text, 6000)}`
   log(`Asking ${settings.model} for more detail (${user.length.toLocaleString()} chars sent)`)
   const json = await post(settings, "chat/completions", {
@@ -106,6 +146,7 @@ export async function askDetail(settings: AppSettings, item: Item, log: (l: stri
     ],
   })
   const u = json.usage
+  if (u) onUsage({ input: u.prompt_tokens ?? 0, output: u.completion_tokens ?? 0 })
   log(`OpenAI replied${u ? ` (${u.prompt_tokens} tokens in, ${u.completion_tokens} out)` : ""}`)
   return String(json.choices?.[0]?.message?.content ?? "").trim()
 }

@@ -3,13 +3,17 @@ import { withTimeout } from "./timeout"
 import type { Fetched, Fetcher } from "./types"
 
 // ── Getting the article text without spending a single AI token ────
-// Ladder, cheapest and most direct first. Each rung is plain HTTP + parsing in our own code.
-// 1 the page itself, 2 AMP/print versions it advertises, 3 its RSS/Atom feed,
-// 4 the Wayback Machine copy, 5 a reader proxy (r.jina.ai). Only if all fail do we ask the AI to search.
+// Every rung is plain HTTP + parsing in our own code:
+//   1 the page itself            4 the real RSS/Atom feed (found from the page, then the section)
+//   2 reader service, started    5 reader result (it has been running alongside 3 and 4)
+//     now in the background      6 the Wayback Machine, a true last resort
+//   3 AMP / print versions       7 the page's own description (og:description, JSON-LD): a thin but honest answer
+// Only if all of that fails do we ask the AI to search, and it must not guess.
 
-export type Page = Article & { via: "page" | "amp" | "feed" | "archive" | "reader" | "reddit" }
+export type Page = Article & { via: "page" | "amp" | "feed" | "archive" | "reader" | "reddit" | "meta" }
 
 const GOOD = 350 // fewer characters than this isn't an article
+const META_MIN = 60 // a description shorter than this isn't worth answering from
 const BROWSER: Record<string, string> = {
   "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36",
   Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -39,6 +43,10 @@ async function get(fetcher: Fetcher, url: string, log: Log, extra?: Record<strin
 
 const usable = (a: Article | null) => !!a && a.text.length >= GOOD && !(a.text.length < 1500 && BLOCKED.test(a.text))
 
+// A "fallback" that is really the same bot-wall page again tells us nothing
+const sameShell = (shell: string | null, other: string) =>
+  !!shell && Math.abs(shell.length - other.length) <= Math.max(40, shell.length * 0.02) && shell.slice(0, 300) === other.slice(0, 300)
+
 function discovered(html: string, base: string) {
   const doc = new DOMParser().parseFromString(html, "text/html")
   const href = (sel: string) => {
@@ -56,6 +64,19 @@ function discovered(html: string, base: string) {
   }
 }
 
+// Feeds to try, most likely first. Guesses are cheap but only count if they really are feeds (see below).
+function feedCandidates(url: string, advertised: string | null): string[] {
+  const u = new URL(url)
+  const [a, b] = u.pathname.split("/").filter(Boolean)
+  const list = [advertised]
+  if (a && b) list.push(`${u.origin}/${a}/${b}/index.rss`)
+  if (a) list.push(`${u.origin}/${a}/index.rss`)
+  list.push(`${u.origin}/feed/`, `${u.origin}/rss`, `${u.origin}/index.rss`, `${u.origin}/feed.xml`, `${u.origin}/rss.xml`)
+  return [...new Set(list.filter(Boolean) as string[])].slice(0, 5)
+}
+
+const looksLikeFeed = (text: string) => /<(rss|feed|rdf:RDF)[\s>]/i.test(text.slice(0, 600))
+
 export async function fetchArticle(
   url: string,
   fetcher: Fetcher,
@@ -64,9 +85,9 @@ export async function fetchArticle(
   const step = opts.onStep ?? (() => {})
   const log = opts.log ?? (() => {})
   const late = () => Date.now() > (opts.deadline ?? Infinity)
-  const origin = new URL(url).origin
   let links: ReturnType<typeof discovered> = { amp: null, print: null, feed: null }
-  let best = null as Page | null
+  let shell: string | null = null
+  let meta: Page | null = null
 
   // 1. The page itself
   step("Fetching the page…")
@@ -76,60 +97,76 @@ export async function fetchArticle(
     links = discovered(direct.text, direct.url)
     log(`Extracted ${a.text.length.toLocaleString()} chars from the page${a.text.length < GOOD ? " (too little to use)" : ""}`)
     if (usable(a)) return { ...a, via: "page" }
-    if (a.text.length > (best?.text.length ?? 0)) best = { ...a, via: "page" }
+    shell = direct.text
+    const d = a.description?.trim() ?? ""
+    if (a.title && d.length >= META_MIN) {
+      meta = { title: a.title, text: d, via: "meta" }
+      log(`Page description found (${d.length} chars), keeping it as a fallback`)
+    }
   }
 
-  // 2. Lighter versions the page points to (AMP, print)
+  // 2. Reader service starts now and runs alongside everything else, so its wait overlaps ours
+  const reader = opts.readerFallback
+    ? get(fetcher, `https://r.jina.ai/${url}`, log, { Accept: "text/plain", "X-Return-Format": "markdown" })
+    : null
+
+  // 3. Lighter versions the page points to (AMP, print)
   for (const alt of [links.amp, links.print].filter(Boolean) as string[]) {
     if (late()) break
     step("Trying the simple version…")
     const res = await get(fetcher, alt, log)
-    if (!res) continue
+    if (!res || sameShell(shell, res.text)) continue
     const a = extractPage(res.text, res.url)
     log(`Extracted ${a.text.length.toLocaleString()} chars from the simple version`)
-    if (usable(a)) return { ...a, title: a.title || best?.title || "", via: "amp" }
+    if (usable(a)) return { ...a, title: a.title || meta?.title || "", via: "amp" }
   }
 
-  if (late()) return best && best.text.length > 120 ? best : null
-
-  // 3. RSS / Atom feeds usually carry the full text and rarely sit behind bot walls
-  step("Trying the site’s RSS feed…")
-  const feedUrls = [links.feed, `${origin}/feed/`, `${origin}/rss`, `${origin}/feed.xml`, `${origin}/rss.xml`].filter(Boolean) as string[]
-  const feeds = await Promise.all(
-    [...new Set(feedUrls)]
-      .slice(0, 4)
-      .map((f) => get(fetcher, f, log, { Accept: "application/rss+xml,application/atom+xml,text/xml,*/*" })),
-  )
-  for (const f of feeds) {
-    const a = f ? parseFeed(f.text, url) : null
-    if (a && usable(a)) return { ...a, via: "feed" }
-  }
-
-  if (late()) return best && best.text.length > 120 ? best : null
-
-  // 4. Wayback Machine: the /2id_/ form redirects to the nearest snapshot and returns the original HTML untouched
-  step("Trying the web archive…")
-  const arch = await get(fetcher, `https://web.archive.org/web/2id_/${url}`, log)
-  if (arch) {
-    const a = extractPage(arch.text, url)
-    if (usable(a)) return { ...a, title: a.title || best?.title || "", via: "archive" }
-  }
-
-  if (late()) return best && best.text.length > 120 ? best : null
-
-  // 5. Reader proxy: renders JavaScript pages and works around most bot walls. Sends the URL to a third party, so it's a setting.
-  if (opts.readerFallback) {
-    step("Trying the reader service…")
-    const res = await get(fetcher, `https://r.jina.ai/${url}`, log, { Accept: "text/plain", "X-Return-Format": "markdown" })
-    if (res) {
-      const a = parseReader(res.text)
-      if (usable(a)) return { ...a, via: "reader" }
+  // 4. RSS / Atom: the one the page advertises first, then the section's, then common spots. Anything that isn't a feed is thrown away.
+  if (!late()) {
+    step("Trying the site’s RSS feed…")
+    const feeds = await Promise.all(
+      feedCandidates(url, links.feed).map((f) => get(fetcher, f, log, { Accept: "application/rss+xml,application/atom+xml,text/xml,*/*" })),
+    )
+    for (const f of feeds) {
+      if (!f) continue
+      if (!looksLikeFeed(f.text) || sameShell(shell, f.text)) {
+        log(`Ignored ${short(f.url)}: not a feed`)
+        continue
+      }
+      const a = parseFeed(f.text, url)
+      if (a && usable(a)) return { ...a, via: "feed" }
     }
   }
 
+  // 5. The reader result, which has had the whole time above to finish
+  if (reader) {
+    step("Checking the reader service…")
+    const res = await reader
+    if (res) {
+      const a = parseReader(res.text)
+      log(`Reader returned ${a.text.length.toLocaleString()} chars`)
+      if (usable(a)) return { ...a, title: a.title || meta?.title || "", via: "reader" }
+    }
+  }
+
+  // 6. Wayback Machine: slow and often missing, so only now. /2id_/ redirects to the nearest snapshot and returns the original HTML.
+  if (!late()) {
+    step("Trying the web archive…")
+    const arch = await get(fetcher, `https://web.archive.org/web/2id_/${url}`, log)
+    if (arch && !sameShell(shell, arch.text)) {
+      const a = extractPage(arch.text, url)
+      log(`Extracted ${a.text.length.toLocaleString()} chars from the archive copy`)
+      if (usable(a)) return { ...a, title: a.title || meta?.title || "", via: "archive" }
+    }
+  }
+
+  // 7. Just the page's own summary. Thin, but it's the publisher's words rather than a guess.
+  if (meta) {
+    log("Using the page description only (the full article wasn't reachable)")
+    return meta
+  }
   log("Nothing usable from any source")
-  // Take thin content over nothing when it at least has a title and a few lines
-  return best && best.text.length > 120 ? best : null
+  return null
 }
 
 export { clip }

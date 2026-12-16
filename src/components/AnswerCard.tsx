@@ -3,6 +3,7 @@ import { LinkIcon } from "../icons"
 import { debugReport, type Entry } from "../lib/history"
 import { openExternal, runtimeLabel } from "../lib/platform"
 import { Menu } from "./Menu"
+import { Inline, Prose, splitAnswer } from "./Prose"
 
 const hostOf = (u: string) => {
   try {
@@ -10,6 +11,20 @@ const hostOf = (u: string) => {
   } catch {
     return u
   }
+}
+
+// "10:58" today, "15 Dec, 10:58" this year, "15 Dec 2025" before that
+function stamp(t: number): string {
+  const d = new Date(t)
+  const now = new Date()
+  const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
+  if (d.toDateString() === now.toDateString()) return time
+  const day = d.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    ...(d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+  })
+  return d.getFullYear() === now.getFullYear() ? `${day}, ${time}` : day
 }
 
 type Props = {
@@ -26,6 +41,7 @@ type Props = {
 export function AnswerCard({ entry, model, hero, onDelete, onRetry, onExpand }: Props) {
   const [copied, setCopied] = useState("")
   const [open, setOpen] = useState(false)
+  const [debug, setDebug] = useState(false)
   const [loading, setLoading] = useState(false)
   const [moreError, setMoreError] = useState("")
 
@@ -66,12 +82,24 @@ export function AnswerCard({ entry, model, hero, onDelete, onRetry, onExpand }: 
       <div className="answer__main">
         {entry.status === "done" && (
           <>
-            <p className="answer__text">{entry.answer}</p>
+            {(() => {
+              const { head, rest } = splitAnswer(entry.answer ?? "")
+              return (
+                <>
+                  <p className="answer__text">
+                    <Inline text={head} />
+                  </p>
+                  {rest && (
+                    <div className="answer__prose">
+                      <Prose text={rest} />
+                    </div>
+                  )}
+                </>
+              )
+            })()}
             {open && entry.detail && (
               <div className="answer__detail">
-                {entry.detail.split(/\n{2,}/).map((para, i) => (
-                  <p key={i}>{para}</p>
-                ))}
+                <Prose text={entry.detail} />
               </div>
             )}
             {moreError && <p className="answer__problem">{moreError}</p>}
@@ -113,6 +141,13 @@ export function AnswerCard({ entry, model, hero, onDelete, onRetry, onExpand }: 
           </button>
         )}
         <span className="grow" />
+        <time
+          className="answer__time"
+          dateTime={new Date(entry.createdAt).toISOString()}
+          title={new Date(entry.createdAt).toLocaleString("en-GB")}
+        >
+          {stamp(entry.createdAt)}
+        </time>
         <Menu
           label="Card options"
           items={[
@@ -122,6 +157,7 @@ export function AnswerCard({ entry, model, hero, onDelete, onRetry, onExpand }: 
               onSelect: () => copy("answer", entry.answer ?? ""),
               hidden: entry.status !== "done",
             },
+            { label: debug ? "Hide debug info" : "Show debug info", onSelect: () => setDebug((v) => !v), hidden: !entry.log?.length },
             { label: "Copy debug info", onSelect: () => copy("debug", report()), hidden: !entry.log?.length },
             { divider: true },
             { label: "Delete", onSelect: onDelete, danger: true },
@@ -129,9 +165,9 @@ export function AnswerCard({ entry, model, hero, onDelete, onRetry, onExpand }: 
         />
       </div>
 
-      {entry.log && entry.log.length > 0 && entry.status !== "done" && (
-        <details className="details" open={entry.status === "error" && hero}>
-          <summary>Details</summary>
+      {entry.log && entry.log.length > 0 && (debug || entry.status !== "done") && (
+        <details key={String(debug)} className="details" open={debug || (entry.status === "error" && hero)}>
+          <summary>Debug info</summary>
           <pre>{report()}</pre>
           <button className="btn btn--sm btn--secondary" onClick={() => copy("debug", report())}>
             {copied === "debug" ? "Copied" : "Copy debug info"}

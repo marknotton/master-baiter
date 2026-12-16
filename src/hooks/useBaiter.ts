@@ -64,6 +64,7 @@ export function useBaiter(settings: AppSettings, ready: boolean) {
           source: o.source,
           via: o.via,
           text: o.text,
+          usage: o.usage,
           detail: undefined,
           step: undefined,
           error: undefined,
@@ -166,9 +167,17 @@ export function useBaiter(settings: AppSettings, ready: boolean) {
         text = page?.text
         if (!text) throw new Error("Couldn't read that page again. Open the link to see more.")
       }
-      const detail = await askDetail(settingsRef.current, { title: e.title ?? "", text }, note)
+      let spent = { input: 0, output: 0 }
+      const detail = await askDetail(settingsRef.current, { title: e.title ?? "", text }, note, (u) => (spent = u))
+      const prev = entriesRef.current.find((x) => x.id === e.id)?.usage
+      const usage = {
+        model: settingsRef.current.model,
+        input: (prev?.input ?? 0) + spent.input,
+        output: (prev?.output ?? 0) + spent.output,
+        calls: (prev?.calls ?? 0) + 1,
+      }
       if (!detail) throw new Error("The AI sent back nothing. Try again.")
-      patch(e.id, { detail, text })
+      patch(e.id, { detail, text, usage })
     },
     [log, patch],
   )

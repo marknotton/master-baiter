@@ -3,12 +3,12 @@ import { fetchArticle, type Page } from "./fetchPage"
 import { withTimeout } from "./timeout"
 import { askBatch, askWithSearch } from "./openai"
 import { extractUrl, resolveUrl, type Resolved } from "./resolve"
-import type { AppSettings, Fetcher } from "./types"
+import type { AppSettings, Fetcher, Usage } from "./types"
 
 export type Job = { id: string; original: string }
 
 export type Outcome =
-  | { id: string; ok: true; title: string; answer: string; source: string; via: string; text?: string }
+  | { id: string; ok: true; title: string; answer: string; source: string; via: string; text?: string; usage?: Usage }
   | { id: string; ok: false; error: string }
 
 type Hooks = {
@@ -57,6 +57,9 @@ export function statusFromLog(line: string): string | null {
   return null
 }
 
+const roundUsage = (u?: Usage): Usage | undefined =>
+  u ? { ...u, input: Math.round(u.input), output: Math.round(u.output), calls: Math.max(1, Math.round(u.calls)) } : undefined
+
 type Got = { job: Job; source: string; page: Page | null }
 
 // ── Link(s) in, answer(s) out ────
@@ -67,6 +70,18 @@ export async function beatMany(jobs: Job[], hooks: Hooks): Promise<void> {
   // Every network call is time-limited, including the link-following ones
   const fetcher: Fetcher = (u, h) => withTimeout(hooks.fetcher(u, h), 10000, "The request")
   const got: Got[] = []
+  const usage = new Map<string, Usage>()
+  // Batched requests are shared out evenly between their links
+  const addUsage = (ids: string[], u: { input: number; output: number }) =>
+    ids.forEach((id) => {
+      const prev = usage.get(id) ?? { model: settings.model, input: 0, output: 0, calls: 0 }
+      usage.set(id, {
+        ...prev,
+        input: prev.input + u.input / ids.length,
+        output: prev.output + u.output / ids.length,
+        calls: prev.calls + 1 / ids.length,
+      })
+    })
 
   await pool(jobs, PARALLEL, async (job) => {
     const log = (line: string) => {
@@ -120,6 +135,7 @@ export async function beatMany(jobs: Job[], hooks: Hooks): Promise<void> {
       source: g.source,
       via: g.page?.via ?? "search",
       text: g.page ? clip(g.page.text, 3500) : undefined,
+      usage: roundUsage(usage.get(g.job.id)),
     })
   }
 
@@ -128,10 +144,17 @@ export async function beatMany(jobs: Job[], hooks: Hooks): Promise<void> {
     const chunk = readable.slice(i, i + BATCH_SIZE)
     chunk.forEach((g) => onStep(g.job.id, "Asking the AI…"))
     try {
+      const blog = (l: string) => chunk.forEach((g) => onLog(g.job.id, l))
       const answers = await askBatch(
         settings,
         chunk.map((g) => ({ title: g.page!.title, text: g.page!.text })),
         FIRST_PASS_CHARS,
+        blog,
+        (u) =>
+          addUsage(
+            chunk.map((g) => g.job.id),
+            u,
+          ),
       )
       const retry: number[] = []
       answers.forEach((a, n) => (!a || a === "?" ? retry.push(n) : finish(chunk[n], a)))
@@ -144,6 +167,12 @@ export async function beatMany(jobs: Job[], hooks: Hooks): Promise<void> {
               settings,
               longer.map((n) => ({ title: chunk[n].page!.title, text: chunk[n].page!.text })),
               RETRY_CHARS,
+              blog,
+              (u) =>
+                addUsage(
+                  longer.map((n) => chunk[n].job.id),
+                  u,
+                ),
             )
           : []
         retry.forEach((n) => {
@@ -163,7 +192,21 @@ export async function beatMany(jobs: Job[], hooks: Hooks): Promise<void> {
   for (const g of unreadable) {
     onStep(g.job.id, "Page fought back, searching instead…")
     try {
-      finish(g, await askWithSearch(settings, g.source, (l) => onLog(g.job.id, l)))
+      const answer = await askWithSearch(
+        settings,
+        g.source,
+        (l) => onLog(g.job.id, l),
+        (u) => addUsage([g.job.id], u),
+      )
+      if (!answer) {
+        onResult({
+          id: g.job.id,
+          ok: false,
+          error: "Couldn't read that page, and the AI couldn't open it either. Open the link to read it yourself.",
+        })
+        continue
+      }
+      finish(g, answer)
     } catch (e) {
       const why = e instanceof Error ? e.message : ""
       onResult({ id: g.job.id, ok: false, error: `Couldn't read that page. ${why}`.trim() })
