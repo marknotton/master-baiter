@@ -157,10 +157,16 @@ export function installApk(url: string): boolean {
 }
 
 // The launcher shortcut "Beat clipboard" asks for the clipboard explicitly
+// The text goes on to the normal link finder, so a clipboard with no link gets the usual friendly "couldn't find a link" message.
+// The app may not have window focus for the first instants after launch, and Android hides the clipboard until it does, so retry briefly.
 async function takeShortcutClipboard(): Promise<string | null> {
   if (!bridge()?.wantsClipboard()) return null
-  const clip = await readClipboard()
-  return /https?:\/\//i.test(clip) ? clip : null
+  for (let i = 0; i < 5; i++) {
+    const clip = await readClipboard()
+    if (clip.trim()) return clip
+    await new Promise((r) => setTimeout(r, 300))
+  }
+  return "(the clipboard is empty)"
 }
 
 /** Extension only: the link of the tab you are looking at */

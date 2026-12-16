@@ -40,7 +40,7 @@ Give it a link, get only the answer the clickbait headline was teasing. Ships as
 - UNTESTED on a device (no Android SDK in the sandbox).
 
 ## Android share target
-`src-tauri/gen` is generated and gitignored. After `yarn tauri android init`, run `node scripts/patch-android.mjs` to add the share intent, the long-press "Beat clipboard" launcher shortcut and the `window.MasterBaiterShare` bridge. UNTESTED on a device so far. The APK is a debug build because debug-signed APKs install without a keystore.
+`src-tauri/gen` is generated and gitignored. After `yarn tauri android init`, run `node scripts/patch-android.mjs` to add the share intent, the long-press "Beat from clipboard" launcher shortcut (registered dynamically in MainActivity; the earlier static shortcuts.xml never appeared on a real phone) and the `window.MasterBaiterShare` bridge. UNTESTED on a device so far. The APK is a debug build because debug-signed APKs install without a keystore.
 
 ## Gotchas
 - `release.yml` must NEVER run on tags (double build = broken updater signatures if an updater is added later).

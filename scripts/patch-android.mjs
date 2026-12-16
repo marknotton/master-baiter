@@ -34,13 +34,8 @@ if (!manifest.includes("android.intent.action.SEND")) {
 `
   manifest = manifest.replace(/(<activity[\s\S]*?)(\s*<\/activity>)/, `$1${filter}$2`)
 }
-if (!manifest.includes("android.app.shortcuts")) {
-  // Long-press launcher icon menu (the system adds App info, Pause app etc. itself)
-  manifest = manifest.replace(
-    /(<intent-filter>\s*<action android:name="android.intent.action.MAIN" \/>[\s\S]*?<\/intent-filter>)/,
-    `$1\n            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />`,
-  )
-}
+// The launcher shortcut is registered from MainActivity (dynamic), not from a static shortcuts.xml:
+// the static one never showed up in the long-press menu on a real phone.
 if (!manifest.includes("launchMode")) manifest = manifest.replace("<activity", '<activity android:launchMode="singleTask"')
 // ── Manifest: let the app install its own updates ────
 // A FileProvider subclass of our own (the template already has one, and two with the same name would clash)
@@ -70,7 +65,7 @@ for (const f of ["drawable/ic_launcher_background.xml", "drawable-v24/ic_launche
   rmSync(join(res, f), { force: true })
 }
 
-// ── Launcher shortcut: "Beat clipboard" ────
+// ── Update installer paths ────
 mkdirSync(join(res, "xml"), { recursive: true })
 writeFileSync(
   join(res, "xml", "mb_update_paths.xml"),
@@ -85,39 +80,14 @@ writeFileSync(
   `package ${pkg}
 
 import androidx.core.content.FileProvider
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
 
 class UpdateFileProvider : FileProvider()
 `,
 )
 mkdirSync(join(res, "values"), { recursive: true })
-writeFileSync(
-  join(res, "xml", "shortcuts.xml"),
-  `<?xml version="1.0" encoding="utf-8"?>
-<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
-  <shortcut
-    android:shortcutId="beat_clipboard"
-    android:enabled="true"
-    android:icon="@mipmap/ic_launcher"
-    android:shortcutShortLabel="@string/shortcut_beat_clipboard_short"
-    android:shortcutLongLabel="@string/shortcut_beat_clipboard_long">
-    <intent
-      android:action="${pkg}.BEAT_CLIPBOARD"
-      android:targetPackage="${pkg}"
-      android:targetClass="${pkg}.MainActivity" />
-  </shortcut>
-</shortcuts>
-`,
-)
-writeFileSync(
-  join(res, "values", "master_baiter_strings.xml"),
-  `<?xml version="1.0" encoding="utf-8"?>
-<resources>
-  <string name="shortcut_beat_clipboard_short">Beat clipboard</string>
-  <string name="shortcut_beat_clipboard_long">Beat the link on my clipboard</string>
-</resources>
-`,
-)
-
 // ── MainActivity: keep the shared text and tell the page ────
 writeFileSync(
   activityPath,
@@ -213,6 +183,24 @@ class MainActivity : TauriActivity() {
     enableEdgeToEdge()
     capture(intent)
     super.onCreate(savedInstanceState)
+    registerShortcut()
+  }
+
+  // Long-press the app icon: "Beat from clipboard" opens the app and beats the link on the clipboard in one go
+  private fun registerShortcut() {
+    try {
+      val icon = resources.getIdentifier("ic_launcher", "mipmap", packageName)
+      val open = Intent(this, MainActivity::class.java).setAction("${pkg}.BEAT_CLIPBOARD")
+      val shortcut = ShortcutInfoCompat.Builder(this, "beat_from_clipboard")
+        .setShortLabel("Beat from clipboard")
+        .setLongLabel("Beat the link on my clipboard")
+        .setIcon(IconCompat.createWithResource(this, icon))
+        .setIntent(open)
+        .build()
+      ShortcutManagerCompat.setDynamicShortcuts(this, listOf(shortcut))
+    } catch (e: Exception) {
+      // A launcher that refuses shortcuts must never stop the app opening
+    }
   }
 
   override fun onWebViewCreate(webView: WebView) {
