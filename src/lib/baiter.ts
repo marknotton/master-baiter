@@ -1,4 +1,5 @@
 import { fetchArticle, type Page } from "./fetchPage"
+import { withTimeout } from "./timeout"
 import { askBatch, askWithSearch } from "./openai"
 import { extractUrl, resolveUrl, type Resolved } from "./resolve"
 import type { AppSettings, Fetcher } from "./types"
@@ -13,6 +14,8 @@ type Hooks = {
   settings: AppSettings
   fetcher: Fetcher
   onStep?: (id: string, step: string) => void
+  /** Everything that happened, in plain English, for the Details panel */
+  onLog?: (id: string, line: string) => void
   /** Called as soon as each link has its answer, so the UI can fill in while others are still running */
   onResult: (o: Outcome) => void
 }
@@ -21,6 +24,8 @@ const FIRST_PASS_CHARS = 2800 // about 700 tokens: titles of this kind are answe
 const RETRY_CHARS = 9000
 const BATCH_SIZE = 8
 const PARALLEL = 4
+const JOB_MS = 40000 // after this we stop climbing the fallback ladder and use what we have
+const HARD_MS = 50000 // and after this the link is marked failed, whatever is still running
 
 const hostOf = (u: string) => {
   try {
@@ -39,54 +44,80 @@ async function pool<T>(items: T[], size: number, fn: (item: T) => Promise<void>)
   )
 }
 
+// Turns a log line into the short live status shown on a pending card
+export function statusFromLog(line: string): string | null {
+  if (/→ (401|403|429)\b/.test(line)) return `Blocked (${line.match(/→ (\d+)/)?.[1]}), trying another way…`
+  if (/→ (404|410)\b/.test(line)) return "Not found (404), trying another way…"
+  if (/→ 5\d\d\b/.test(line)) return "Site error, trying another way…"
+  if (/took longer/.test(line)) return "Timed out, trying another way…"
+  if (/ failed: /.test(line)) return "Couldn't connect, trying another way…"
+  if (/too little to use/.test(line)) return "Partial response, trying another way…"
+  if (/Nothing usable/.test(line)) return "Nothing readable on the site"
+  return null
+}
+
 type Got = { job: Job; source: string; page: Page | null }
 
 // ── Link(s) in, answer(s) out ────
 // 1 follow each link and read it in code (in parallel), 2 send all the text in ONE AI request,
 // 3 re-ask only the unanswered ones with more text, 4 AI web search only for pages we could not read at all.
 export async function beatMany(jobs: Job[], hooks: Hooks): Promise<void> {
-  const { settings, fetcher, onStep = () => {}, onResult } = hooks
+  const { settings, onStep = () => {}, onLog = () => {}, onResult } = hooks
+  // Every network call is time-limited, including the link-following ones
+  const fetcher: Fetcher = (u, h) => withTimeout(hooks.fetcher(u, h), 10000, "The request")
   const got: Got[] = []
 
   await pool(jobs, PARALLEL, async (job) => {
+    const log = (line: string) => {
+      onLog(job.id, line)
+      const status = statusFromLog(line)
+      if (status) onStep(job.id, status)
+    }
     try {
-      onStep(job.id, "Following the link…")
+      log(`Link: ${job.original}`)
+      onStep(job.id, "Looking up the link…")
       let resolved: Resolved
       try {
         resolved = await resolveUrl(job.original, fetcher)
-      } catch {
+        if (resolved.url !== extractUrl(job.original)) log(`Followed it to ${resolved.url}`)
+        if (resolved.text) log("Got the text straight from the Reddit post")
+      } catch (e) {
         // Can't traverse (blocked, offline): carry on with the link as given
+        log(`Couldn't follow the link (${e instanceof Error ? e.message : "unknown"}), using it as given`)
         resolved = { url: extractUrl(job.original) ?? job.original }
       }
       const page: Page | null = resolved.text
         ? { title: resolved.title ?? "", text: resolved.text, via: "reddit" }
-        : await fetchArticle(resolved.url, fetcher, {
-            readerFallback: settings.readerFallback,
-            onStep: (s) => onStep(job.id, s),
-          })
+        : await withTimeout(
+            fetchArticle(resolved.url, fetcher, {
+              readerFallback: settings.readerFallback,
+              onStep: (s) => onStep(job.id, s),
+              log,
+              deadline: Date.now() + JOB_MS,
+            }),
+            HARD_MS,
+            "Reading the page",
+          )
+      if (page) log(`Using ${page.via} text (${page.text.length.toLocaleString()} chars), title: ${page.title || "none"}`)
       got.push({ job, source: resolved.url, page })
     } catch (e) {
-      onResult({ id: job.id, ok: false, error: e instanceof Error ? e.message : String(e) })
+      const error = e instanceof Error ? e.message : String(e)
+      onResult({ id: job.id, ok: false, error })
     }
   })
 
   const readable = got.filter((g) => g.page)
   const unreadable = got.filter((g) => !g.page)
 
-  const finish = (g: Got, answer: string) =>
-    onResult({
-      id: g.job.id,
-      ok: true,
-      title: g.page?.title || hostOf(g.source),
-      answer,
-      source: g.source,
-      via: g.page?.via ?? "search",
-    })
+  const finish = (g: Got, answer: string) => {
+    if (!answer.trim()) return onResult({ id: g.job.id, ok: false, error: "The AI sent back an empty answer. Try again." })
+    onResult({ id: g.job.id, ok: true, title: g.page?.title || hostOf(g.source), answer, source: g.source, via: g.page?.via ?? "search" })
+  }
 
   // 2 + 3: batched questions
   for (let i = 0; i < readable.length; i += BATCH_SIZE) {
     const chunk = readable.slice(i, i + BATCH_SIZE)
-    chunk.forEach((g) => onStep(g.job.id, "Beating the bait…"))
+    chunk.forEach((g) => onStep(g.job.id, "Asking the AI…"))
     try {
       const answers = await askBatch(
         settings,
@@ -113,7 +144,9 @@ export async function beatMany(jobs: Job[], hooks: Hooks): Promise<void> {
       }
     } catch (e) {
       const error = e instanceof Error ? e.message : String(e)
-      chunk.forEach((g) => onResult({ id: g.job.id, ok: false, error }))
+      chunk.forEach((g) => {
+        onResult({ id: g.job.id, ok: false, error })
+      })
     }
   }
 
@@ -121,7 +154,7 @@ export async function beatMany(jobs: Job[], hooks: Hooks): Promise<void> {
   for (const g of unreadable) {
     onStep(g.job.id, "Page fought back, searching instead…")
     try {
-      finish(g, await askWithSearch(settings, g.source))
+      finish(g, await askWithSearch(settings, g.source, (l) => onLog(g.job.id, l)))
     } catch (e) {
       const why = e instanceof Error ? e.message : ""
       onResult({ id: g.job.id, ok: false, error: `Couldn't read that page. ${why}`.trim() })

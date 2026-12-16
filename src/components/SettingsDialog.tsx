@@ -1,6 +1,6 @@
 import { CloseIcon } from "../icons"
 import { DOWNLOAD_URL, REPO_URL } from "../lib/platform"
-import type { AppSettings, ThemeChoice } from "../lib/types"
+import type { AppSettings } from "../lib/types"
 
 type Props = {
   settings: AppSettings
@@ -18,18 +18,6 @@ export function SettingsDialog({ settings, update, onClose }: Props) {
             <CloseIcon />
           </button>
         </div>
-
-        <label className="field">
-          <span>Theme</span>
-          <select
-            value={settings.theme}
-            onChange={(e) => update((s) => ({ ...s, theme: e.target.value as ThemeChoice }))}
-          >
-            <option value="system">System</option>
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-          </select>
-        </label>
 
         <label className="field">
           <span>OpenAI API key</span>
@@ -58,8 +46,7 @@ export function SettingsDialog({ settings, update, onClose }: Props) {
           <span>
             Use a reader service for blocked pages
             <small className="text-3">
-              Last resort before AI search. Sends just the link to r.jina.ai, which reads the page for free. Saves
-              tokens.
+              Last resort before AI search. Sends just the link to r.jina.ai, which reads the page for free. Saves tokens.
             </small>
           </span>
         </label>

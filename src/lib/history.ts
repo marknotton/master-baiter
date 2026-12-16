@@ -14,6 +14,8 @@ export type Entry = {
   status: EntryStatus
   step?: string
   error?: string
+  /** Human-readable trail of what happened, for the Details panel */
+  log?: string[]
   createdAt: number
 }
 
@@ -23,9 +25,7 @@ const MAX = 200
 export function loadHistory(): Entry[] {
   try {
     const list = JSON.parse(localStorage.getItem(KEY) ?? "[]")
-    return Array.isArray(list)
-      ? list.filter((e) => e && typeof e.id === "string" && typeof e.original === "string")
-      : []
+    return Array.isArray(list) ? list.filter((e) => e && typeof e.id === "string" && typeof e.original === "string") : []
   } catch {
     return []
   }
@@ -42,3 +42,22 @@ export function saveHistory(entries: Entry[]) {
 }
 
 export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
+
+// ── Debug report: plain text a person can read and paste to someone who can help ────
+export function debugReport(e: Entry, ctx: { version: string; runtime: string; model: string }): string {
+  return [
+    "Master Baiter debug report",
+    `Version ${ctx.version} · ${ctx.runtime} · model ${ctx.model}`,
+    `Device: ${typeof navigator === "undefined" ? "unknown" : navigator.userAgent}`,
+    `When: ${new Date(e.createdAt).toLocaleString("en-GB")}`,
+    "",
+    `Link: ${e.original}`,
+    e.source && e.source !== e.original ? `Resolved to: ${e.source}` : "",
+    `Result: ${e.status === "error" ? `failed: ${e.error}` : e.status === "done" ? `answered via ${e.via}` : "still working"}`,
+    "",
+    "What happened:",
+    ...(e.log?.length ? e.log : ["(no log was recorded)"]),
+  ]
+    .filter((l, i, a) => l !== "" || a[i - 1] !== "")
+    .join("\n")
+}

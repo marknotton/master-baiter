@@ -11,14 +11,17 @@ export const DOWNLOAD_URL = `${REPO_URL}/releases/latest`
 export const isDesktop = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window
 export const isExtension = typeof chrome !== "undefined" && !!chrome.runtime?.id
 
+export const runtimeLabel = isExtension ? "Chrome extension" : isDesktop ? "Tauri app" : "Web"
+
 const KEY = "master-baiter:settings"
 
 // ── Fetching ────
 // Tauri's HTTP plugin runs in Rust (no CORS, real final URL). The extension has host permissions,
 // so plain fetch works. A normal web page can't read other sites, so the search fallback does the work.
 export const fetcher: Fetcher = async (url, headers) => {
-  const doFetch = isDesktop ? (await import("@tauri-apps/plugin-http")).fetch : fetch
-  const res = await doFetch(url, { headers, redirect: "follow" })
+  const res = isDesktop
+    ? await (await import("@tauri-apps/plugin-http")).fetch(url, { headers, connectTimeout: 8000 })
+    : await fetch(url, { headers, redirect: "follow" })
   return {
     url: res.url || url,
     status: res.status,
@@ -81,6 +84,13 @@ async function takeShortcutClipboard(): Promise<string | null> {
 export async function initialInput(): Promise<string | null> {
   // The extension popup opens with ?url= from the context menu, otherwise the active tab
   if (isExtension) {
+    chrome.action.setBadgeText({ text: "" })
+    // The right-click menu leaves the link here, then opens the popup
+    const stash = await chrome.storage.session.get("pendingUrl")
+    if (stash.pendingUrl) {
+      await chrome.storage.session.remove("pendingUrl")
+      return stash.pendingUrl as string
+    }
     const fromQuery = new URLSearchParams(location.search).get("url")
     if (fromQuery) return fromQuery
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })

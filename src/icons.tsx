@@ -44,4 +44,22 @@ export const CloseIcon = () => (
   </Icon>
 )
 
+export const DotsIcon = () => (
+  <Icon>
+    <circle cx="3" cy="8" r="0.8" fill="currentColor" />
+    <circle cx="8" cy="8" r="0.8" fill="currentColor" />
+    <circle cx="13" cy="8" r="0.8" fill="currentColor" />
+  </Icon>
+)
+export const LinkIcon = () => (
+  <Icon>
+    <path d="M6.5 9.5l3-3M7 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M9 11.5l-1 1A2.5 2.5 0 0 1 4.5 9l1-1" />
+  </Icon>
+)
+export const CheckIcon = () => (
+  <Icon>
+    <path d="M3 8.5l3 3 7-7" />
+  </Icon>
+)
+
 export const Logo = ({ size = 20 }: { size?: number }) => <img src={logo} width={size} height={size} alt="" />

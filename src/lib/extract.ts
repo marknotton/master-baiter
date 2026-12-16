@@ -42,8 +42,7 @@ function fromJsonLd(doc: Document): string {
 
 export function extractPage(html: string, url = "https://example.com/"): Article {
   const doc = new DOMParser().parseFromString(html, "text/html")
-  const meta = (p: string) =>
-    doc.querySelector(`meta[property="${p}"],meta[name="${p}"]`)?.getAttribute("content")?.trim() ?? ""
+  const meta = (p: string) => doc.querySelector(`meta[property="${p}"],meta[name="${p}"]`)?.getAttribute("content")?.trim() ?? ""
   const description = meta("og:description") || meta("description")
   const metaTitle = meta("og:title") || meta("twitter:title")
 

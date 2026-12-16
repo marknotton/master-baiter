@@ -24,5 +24,6 @@ Give it a link, get only the answer the clickbait headline was teasing. Ships as
 - localStorage can throw: always try/catch.
 - Vite base for Pages must match the repo name (`build:web`).
 - Cloud/AI containers: corepack behind a proxy needs `NODE_USE_ENV_PROXY=1 COREPACK_NPM_REGISTRY=https://registry.npmjs.org`. They can't push tags, publish releases or set secrets.
-- Release tags must be new: bump `package.json` + `src-tauri/Cargo.toml` + `extension/static/manifest.json` before running the Release workflow.
+- Release tags must be new: bump `package.json` + `src-tauri/Cargo.toml` + `extension/static/manifest.json` before running the Release workflow (the extension build also rewrites the dist manifest version from package.json, so they cannot drift).
+- Never start async work from inside a React state updater (it may not have run yet): that caused the "Waiting…" hang. Every network step needs a timeout (`src/lib/timeout.ts`).
 - Vite 8 minifies with oxc: don't set `minify: "esbuild"`.

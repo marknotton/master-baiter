@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { AnswerCard } from "./components/AnswerCard"
+import { Menu } from "./components/Menu"
 import { SettingsDialog } from "./components/SettingsDialog"
 import { useAppSettings } from "./hooks/useAppSettings"
 import { useBaiter } from "./hooks/useBaiter"
-import { GearIcon, Logo, PasteIcon } from "./icons"
-import { initialInput, listenForInput, readClipboard } from "./lib/platform"
+import { initialInput, listenForInput } from "./lib/platform"
 import { useTheme } from "./lib/theme"
+import type { ThemeChoice } from "./lib/types"
 import { parseUrls } from "./lib/urls"
 
 export function App() {
@@ -16,7 +17,6 @@ export function App() {
   const [input, setInput] = useState("")
   const [notice, setNotice] = useState("")
   const [showSettings, setShowSettings] = useState(false)
-  const [confirmClear, setConfirmClear] = useState(false)
   const settingsRef = useRef(settings)
   settingsRef.current = settings
 
@@ -53,82 +53,80 @@ export function App() {
 
   if (!loaded) return null
 
-  const pasteAndGo = async () => {
-    const clip = await readClipboard()
-    if (clip) go(clip)
-    else setNotice("Nothing on the clipboard to paste.")
-  }
+  const [latest, ...older] = entries
+  const theme = (t: ThemeChoice, label: string) => ({
+    label,
+    checked: settings.theme === t,
+    onSelect: () => update((s) => ({ ...s, theme: t })),
+  })
 
   return (
     <main className="app">
-      <header className="app__head">
-        <div className="brand">
-          <Logo /> <span>Master Baiter</span>
-        </div>
-        <button className="btn btn--icon" onClick={() => setShowSettings(true)} aria-label="Settings">
-          <GearIcon />
-        </button>
-      </header>
+      <div className="app__top">
+        <Menu
+          label="Menu"
+          items={[
+            { heading: "Theme" },
+            theme("system", "System"),
+            theme("light", "Light"),
+            theme("dark", "Dark"),
+            { divider: true },
+            {
+              label: `Clear all ${entries.length} history item${entries.length === 1 ? "" : "s"}`,
+              danger: true,
+              hidden: entries.length === 0,
+              onSelect: clear,
+            },
+            { label: "Settings", onSelect: () => setShowSettings(true) },
+          ]}
+        />
+      </div>
+
+      <div className="feed">
+        {notice && <p className="notice notice--error">{notice}</p>}
+
+        {latest ? (
+          <AnswerCard
+            key={latest.id}
+            entry={latest}
+            model={settings.model}
+            hero
+            onDelete={() => remove(latest.id)}
+            onRetry={() => retry(latest)}
+          />
+        ) : (
+          <p className="empty text-2">Paste a link below, or share one to Master Baiter.</p>
+        )}
+
+        {older.length > 0 && (
+          <>
+            <hr className="divider" />
+            <section className="history">
+              {older.map((e) => (
+                <AnswerCard key={e.id} entry={e} model={settings.model} onDelete={() => remove(e.id)} onRetry={() => retry(e)} />
+              ))}
+            </section>
+          </>
+        )}
+      </div>
 
       <form
-        className="compose"
+        className="footer"
         onSubmit={(e) => {
           e.preventDefault()
           go(input)
         }}
       >
-        <textarea
-          rows={2}
+        <input
+          type="url"
+          inputMode="url"
           value={input}
-          placeholder="Paste one or more links"
+          placeholder="Paste a link"
+          autoComplete="off"
           onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault()
-              go(input)
-            }
-          }}
         />
-        <div className="compose__buttons">
-          <button type="button" className="btn btn--secondary" onClick={pasteAndGo}>
-            <PasteIcon /> Paste and beat
-          </button>
-          <button className="btn btn--primary">Beat</button>
-        </div>
+        <button className="btn btn--primary">Beat</button>
       </form>
-
-      {notice && <p className="notice notice--error">{notice}</p>}
-
-      {entries.length > 0 && (
-        <section className="history">
-          <div className="history__head">
-            <h2 className="text-3">History ({entries.length})</h2>
-            {confirmClear ? (
-              <span className="row">
-                <button
-                  className="btn btn--sm btn--secondary"
-                  onClick={() => {
-                    clear()
-                    setConfirmClear(false)
-                  }}
-                >
-                  Yes, clear all
-                </button>
-                <button className="btn btn--sm" onClick={() => setConfirmClear(false)}>
-                  Cancel
-                </button>
-              </span>
-            ) : (
-              <button className="btn btn--sm" onClick={() => setConfirmClear(true)}>
-                Clear all
-              </button>
-            )}
-          </div>
-          {entries.map((e) => (
-            <AnswerCard key={e.id} entry={e} onDelete={() => remove(e.id)} onRetry={() => retry(e)} />
-          ))}
-        </section>
-      )}
 
       {showSettings && <SettingsDialog settings={settings} update={update} onClose={() => setShowSettings(false)} />}
     </main>
