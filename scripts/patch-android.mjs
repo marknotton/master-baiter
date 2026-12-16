@@ -80,9 +80,6 @@ writeFileSync(
   `package ${pkg}
 
 import androidx.core.content.FileProvider
-import androidx.core.content.pm.ShortcutInfoCompat
-import androidx.core.content.pm.ShortcutManagerCompat
-import androidx.core.graphics.drawable.IconCompat
 
 class UpdateFileProvider : FileProvider()
 `,
@@ -96,6 +93,10 @@ writeFileSync(
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.drawable.Icon
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import java.io.File
@@ -189,15 +190,16 @@ class MainActivity : TauriActivity() {
   // Long-press the app icon: "Beat from clipboard" opens the app and beats the link on the clipboard in one go
   private fun registerShortcut() {
     try {
+      if (Build.VERSION.SDK_INT < 25) return
       val icon = resources.getIdentifier("ic_launcher", "mipmap", packageName)
       val open = Intent(this, MainActivity::class.java).setAction("${pkg}.BEAT_CLIPBOARD")
-      val shortcut = ShortcutInfoCompat.Builder(this, "beat_from_clipboard")
+      val shortcut = ShortcutInfo.Builder(this, "beat_from_clipboard")
         .setShortLabel("Beat from clipboard")
         .setLongLabel("Beat the link on my clipboard")
-        .setIcon(IconCompat.createWithResource(this, icon))
+        .setIcon(Icon.createWithResource(this, icon))
         .setIntent(open)
         .build()
-      ShortcutManagerCompat.setDynamicShortcuts(this, listOf(shortcut))
+      getSystemService(ShortcutManager::class.java).dynamicShortcuts = listOf(shortcut)
     } catch (e: Exception) {
       // A launcher that refuses shortcuts must never stop the app opening
     }
