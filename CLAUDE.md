@@ -31,7 +31,7 @@ Give it a link, get only the answer the clickbait headline was teasing. Ships as
 
 ## Thumbnails, full screen, pasted text
 - Card thumbnail (`image` on Entry, setting `showThumbnails`, default on): YouTube `i.ytimg.com/vi/ID/hqdefault.jpg`, else og:image/twitter:image from the already-fetched HTML (`extract.ts pageImage`), else the Reddit post's preview (`resolve.ts`). Costs no tokens. Hidden on load error.
-- Full screen: `popup.html?full=1` in a tab (toolbar-icon right-click "Open full screen", or the expand button in the popup). A header (logo, name, search by keyword or site, settings) and a CSS-columns masonry of cards; the page scrolls normally (html/body overflow auto). No expand icon in the popup; popup and tab sync through the `storage` event on the history key. Only the visible window consumes `pendingUrl`.
+- Full screen: `popup.html?full=1` in a tab (toolbar-icon right-click "Open full screen", or the expand button in the popup). A header (logo, name, search by keyword or site, settings) and a CSS-columns masonry of cards; the page scrolls on the window (html overflow auto, body MUST stay overflow visible or sticky bars stick to body; overscroll-behavior must not be none or Chrome ignores the wheel in the extension tab: both found by running the built extension in headless Chromium with --load-extension). No expand icon in the popup; popup and tab sync through the `storage` event on the history key. Only the visible window consumes `pendingUrl`.
 - The link box is a textarea: any pasted text, links picked out by `parseUrls`.
 
 ## Android share target

@@ -64,7 +64,10 @@ export function App() {
     const el = box.current
     if (!el) return
     el.style.height = "auto"
-    el.style.height = `${Math.min(el.scrollHeight, 110)}px`
+    // The box includes its border, which scrollHeight doesn't: without it a single line gets a 1-3px scrollbar
+    const wanted = el.scrollHeight + (el.offsetHeight - el.clientHeight)
+    el.style.height = `${Math.min(wanted, 110)}px`
+    el.style.overflowY = wanted > 110 ? "auto" : "hidden"
   }, [input, loaded])
 
   if (!loaded) return null
@@ -203,7 +206,7 @@ export function App() {
             }
           }}
         />
-        <button className="btn btn--primary">Beat</button>
+        <button className="btn btn--primary">Beat it!</button>
       </form>
 
       {showSettings && settingsDialog}
