@@ -81,7 +81,10 @@ async function takeShortcutClipboard(): Promise<string | null> {
   return /https?:\/\//i.test(clip) ? clip : null
 }
 
-export async function initialInput(): Promise<string | null> {
+export type Start = { text: string; run: boolean }
+
+/** What to do on open: `run` starts it straight away, otherwise the text just fills the input box */
+export async function initialInput(autoFetchTab: boolean): Promise<Start | null> {
   // The extension popup opens with ?url= from the context menu, otherwise the active tab
   if (isExtension) {
     chrome.action.setBadgeText({ text: "" })
@@ -89,22 +92,23 @@ export async function initialInput(): Promise<string | null> {
     const stash = await chrome.storage.session.get("pendingUrl")
     if (stash.pendingUrl) {
       await chrome.storage.session.remove("pendingUrl")
-      return stash.pendingUrl as string
+      return { text: stash.pendingUrl as string, run: true }
     }
     const fromQuery = new URLSearchParams(location.search).get("url")
-    if (fromQuery) return fromQuery
+    if (fromQuery) return { text: fromQuery, run: true }
+    // Every time the popup opens, look at the tab you are on. It only runs by itself if you turned that on.
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
-    return tab?.url?.startsWith("http") ? tab.url : null
+    return tab?.url?.startsWith("http") ? { text: tab.url, run: autoFetchTab } : null
   }
   const shared = takeShared() ?? (await takeShortcutClipboard())
-  if (shared) return shared
+  if (shared) return { text: shared, run: true }
   // Otherwise whatever link is on the clipboard (Tauri only: browsers prompt for permission)
   if (isDesktop) {
     const clip = await readClipboard()
-    return /https?:\/\//i.test(clip) ? clip : null
+    return /https?:\/\//i.test(clip) ? { text: clip, run: true } : null
   }
   const fromQuery = new URLSearchParams(location.search).get("url") ?? new URLSearchParams(location.search).get("text")
-  return fromQuery
+  return fromQuery ? { text: fromQuery, run: true } : null
 }
 
 // Fires when a link is shared while the app is already open, or the app is brought back to the front

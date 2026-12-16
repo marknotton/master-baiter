@@ -6,6 +6,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   model: "gpt-4.1-mini",
   theme: "system",
   readerFallback: true,
+  autoFetchTab: false,
 }
 
 const THEMES: ThemeChoice[] = ["system", "light", "dark"]
@@ -18,5 +19,6 @@ export function sanitiseAppSettings(raw: unknown): AppSettings {
     model: typeof o.model === "string" && o.model.trim() ? o.model.trim() : DEFAULT_SETTINGS.model,
     theme: THEMES.includes(o.theme as ThemeChoice) ? (o.theme as ThemeChoice) : "system",
     readerFallback: typeof o.readerFallback === "boolean" ? o.readerFallback : true,
+    autoFetchTab: o.autoFetchTab === true,
   }
 }

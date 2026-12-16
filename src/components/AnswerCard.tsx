@@ -19,10 +19,32 @@ type Props = {
   hero?: boolean
   onDelete: () => void
   onRetry: () => void
+  /** Fetches a paragraph or two of extra detail (only when asked) */
+  onExpand: () => Promise<void>
 }
 
-export function AnswerCard({ entry, model, hero, onDelete, onRetry }: Props) {
+export function AnswerCard({ entry, model, hero, onDelete, onRetry, onExpand }: Props) {
   const [copied, setCopied] = useState("")
+  const [open, setOpen] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [moreError, setMoreError] = useState("")
+
+  const toggleMore = async () => {
+    if (open) return setOpen(false)
+    setMoreError("")
+    if (!entry.detail) {
+      setLoading(true)
+      try {
+        await onExpand()
+      } catch (e) {
+        setMoreError(e instanceof Error ? e.message : "Couldn't get more detail. Try again.")
+        setLoading(false)
+        return
+      }
+      setLoading(false)
+    }
+    setOpen(true)
+  }
   const link = entry.original.match(/https?:\/\/\S+/)?.[0] ?? entry.original
   const target = entry.source ?? link
   const differs = !!entry.source && entry.source !== link
@@ -45,6 +67,17 @@ export function AnswerCard({ entry, model, hero, onDelete, onRetry }: Props) {
         {entry.status === "done" && (
           <>
             <p className="answer__text">{entry.answer}</p>
+            {open && entry.detail && (
+              <div className="answer__detail">
+                {entry.detail.split(/\n{2,}/).map((para, i) => (
+                  <p key={i}>{para}</p>
+                ))}
+              </div>
+            )}
+            {moreError && <p className="answer__problem">{moreError}</p>}
+            <button className="link-btn" onClick={toggleMore} disabled={loading}>
+              {loading ? "Loading…" : open ? "Show less" : "Show more"}
+            </button>
             <p className="answer__heading">{entry.title}</p>
           </>
         )}

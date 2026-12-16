@@ -7,7 +7,7 @@ import { parseLines } from "./openai"
 import { extractUrl, resolveUrl } from "./resolve"
 import { DEFAULT_SETTINGS } from "./settings"
 import type { Fetcher } from "./types"
-import { parseUrls } from "./urls"
+import { normaliseUrl, parseUrls } from "./urls"
 
 const mk =
   (map: Record<string, { url?: string; text?: string; status?: number }>): Fetcher =>
@@ -31,6 +31,14 @@ describe("urls", () => {
   })
   it("finds a link inside share text", () => {
     expect(extractUrl("Cool story https://example.com/a?b=1.")).toBe("https://example.com/a?b=1")
+  })
+})
+
+describe("normaliseUrl", () => {
+  it("ignores tracking, www, fragments and trailing slashes", () => {
+    const a = normaliseUrl("https://www.dailymail.com/news/article-1/x.html?ito=1490&ns_campaign=a#comments")
+    expect(a).toBe(normaliseUrl("http://dailymail.com/news/article-1/x.html/"))
+    expect(normaliseUrl("https://a.com/p?id=1")).not.toBe(normaliseUrl("https://a.com/p?id=2"))
   })
 })
 

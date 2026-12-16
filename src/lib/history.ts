@@ -10,6 +10,10 @@ export type Entry = {
   source?: string
   title?: string
   answer?: string
+  /** A few paragraphs of extra detail, fetched only when "Show more" is tapped */
+  detail?: string
+  /** The article text the answer came from, kept for recent cards so "Show more" needs no re-fetch */
+  text?: string
   via?: string
   status: EntryStatus
   step?: string
@@ -34,7 +38,12 @@ export function loadHistory(): Entry[] {
 export function saveHistory(entries: Entry[]) {
   try {
     // Don't store transient progress text
-    const clean = entries.slice(0, MAX).map(({ step: _step, ...rest }) => rest)
+    // Only recent cards keep their article text and log, so storage stays small
+    const clean = entries
+      .slice(0, MAX)
+      .map(({ step: _step, ...rest }, i) =>
+        i < 30 ? rest : { ...rest, text: undefined, log: rest.status === "error" ? rest.log : undefined },
+      )
     localStorage.setItem(KEY, JSON.stringify(clean))
   } catch {
     // Storage full or blocked: history is a nicety, never break the app over it

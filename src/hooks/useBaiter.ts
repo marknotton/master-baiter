@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { beatMany, type Job, type Outcome } from "../lib/baiter"
+import { fetchArticle } from "../lib/fetchPage"
+import { askDetail } from "../lib/openai"
 import { loadHistory, newId, saveHistory, type Entry } from "../lib/history"
 import { fetcher, runtimeLabel } from "../lib/platform"
 import type { AppSettings } from "../lib/types"
-import { parseUrls } from "../lib/urls"
+import { normaliseUrl, parseUrls } from "../lib/urls"
 
 const WATCHDOG_MS = 120000 // nothing is allowed to sit on "working" longer than this
 const LOG_MAX = 80
@@ -55,7 +57,17 @@ export function useBaiter(settings: AppSettings, ready: boolean) {
         if (!o.ok) return fail(o.id, o.error)
         log(o.id, `Answer: ${o.answer}`)
         running.current.delete(o.id)
-        patch(o.id, { status: "done", title: o.title, answer: o.answer, source: o.source, via: o.via, step: undefined, error: undefined })
+        patch(o.id, {
+          status: "done",
+          title: o.title,
+          answer: o.answer,
+          source: o.source,
+          via: o.via,
+          text: o.text,
+          detail: undefined,
+          step: undefined,
+          error: undefined,
+        })
       }
 
       // Last line of defence against a card stuck on "working"
@@ -90,17 +102,30 @@ export function useBaiter(settings: AppSettings, ready: boolean) {
       const current = entriesRef.current
       const fresh: Entry[] = []
       const reuse: Entry[] = []
+      const rerun: Entry[] = []
+      const seen = new Set<string>()
       for (const original of urls) {
-        // Same link already answered: bring it to the top instead of paying for it again
-        const hit = current.find((e) => e.original === original && e.status === "done")
-        if (hit) reuse.push(hit)
-        else fresh.push({ id: newId(), original, status: "pending", step: "Starting…", createdAt: Date.now() })
+        const key = normaliseUrl(original)
+        if (seen.has(key)) continue
+        seen.add(key)
+        // Already checked (under any spelling, or as the page it led to)? Bring that card to the top instead of paying again
+        const hit = current.find((e) => normaliseUrl(e.original) === key || (e.source && normaliseUrl(e.source) === key))
+        if (hit) {
+          reuse.push(hit)
+          if (hit.status === "error") rerun.push(hit)
+        } else fresh.push({ id: newId(), original, status: "pending", step: "Starting…", createdAt: Date.now() })
       }
-      const next = [...fresh, ...reuse, ...current.filter((e) => !reuse.includes(e))]
+      const next = [
+        ...fresh,
+        ...reuse.map((e) =>
+          e.status === "error" ? { ...e, status: "pending" as const, error: undefined, step: "Starting…", log: [] } : e,
+        ),
+        ...current.filter((e) => !reuse.includes(e)),
+      ]
       entriesRef.current = next
       setEntries(next)
       // Started right here, not from inside a state updater (React may not have run that yet)
-      run(fresh.map((e) => ({ id: e.id, original: e.original })))
+      run([...fresh, ...rerun].map((e) => ({ id: e.id, original: e.original })))
       return urls.length
     },
     [run],
@@ -125,5 +150,28 @@ export function useBaiter(settings: AppSettings, ready: boolean) {
     [patch, run],
   )
 
-  return { entries, submit, remove, clear, retry }
+  // ── "Show more": a paragraph or two, asked for only when wanted ────
+  const expand = useCallback(
+    async (e: Entry) => {
+      if (e.detail) return
+      const note = (l: string) => log(e.id, l)
+      let text = e.text
+      if (!text) {
+        note("Re-reading the page for more detail")
+        const page = await fetchArticle(e.source ?? e.original, fetcher, {
+          readerFallback: settingsRef.current.readerFallback,
+          log: note,
+          deadline: Date.now() + 30000,
+        })
+        text = page?.text
+        if (!text) throw new Error("Couldn't read that page again. Open the link to see more.")
+      }
+      const detail = await askDetail(settingsRef.current, { title: e.title ?? "", text }, note)
+      if (!detail) throw new Error("The AI sent back nothing. Try again.")
+      patch(e.id, { detail, text })
+    },
+    [log, patch],
+  )
+
+  return { entries, submit, remove, clear, retry, expand }
 }

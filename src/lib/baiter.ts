@@ -1,3 +1,4 @@
+import { clip } from "./extract"
 import { fetchArticle, type Page } from "./fetchPage"
 import { withTimeout } from "./timeout"
 import { askBatch, askWithSearch } from "./openai"
@@ -7,7 +8,7 @@ import type { AppSettings, Fetcher } from "./types"
 export type Job = { id: string; original: string }
 
 export type Outcome =
-  | { id: string; ok: true; title: string; answer: string; source: string; via: string }
+  | { id: string; ok: true; title: string; answer: string; source: string; via: string; text?: string }
   | { id: string; ok: false; error: string }
 
 type Hooks = {
@@ -111,7 +112,15 @@ export async function beatMany(jobs: Job[], hooks: Hooks): Promise<void> {
 
   const finish = (g: Got, answer: string) => {
     if (!answer.trim()) return onResult({ id: g.job.id, ok: false, error: "The AI sent back an empty answer. Try again." })
-    onResult({ id: g.job.id, ok: true, title: g.page?.title || hostOf(g.source), answer, source: g.source, via: g.page?.via ?? "search" })
+    onResult({
+      id: g.job.id,
+      ok: true,
+      title: g.page?.title || hostOf(g.source),
+      answer,
+      source: g.source,
+      via: g.page?.via ?? "search",
+      text: g.page ? clip(g.page.text, 3500) : undefined,
+    })
   }
 
   // 2 + 3: batched questions

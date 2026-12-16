@@ -6,13 +6,12 @@ import { useAppSettings } from "./hooks/useAppSettings"
 import { useBaiter } from "./hooks/useBaiter"
 import { initialInput, listenForInput } from "./lib/platform"
 import { useTheme } from "./lib/theme"
-import type { ThemeChoice } from "./lib/types"
 import { parseUrls } from "./lib/urls"
 
 export function App() {
   const { settings, update, loaded } = useAppSettings()
   useTheme(settings.theme)
-  const { entries, submit, remove, clear, retry } = useBaiter(settings, loaded)
+  const { entries, submit, remove, clear, retry, expand } = useBaiter(settings, loaded)
 
   const [input, setInput] = useState("")
   const [notice, setNotice] = useState("")
@@ -39,8 +38,10 @@ export function App() {
     if (!loaded) return
     if (!settings.apiKey) setShowSettings(true)
     let gone = false
-    initialInput().then((v) => {
-      if (!gone && v) go(v)
+    initialInput(settingsRef.current.autoFetchTab).then((start) => {
+      if (gone || !start) return
+      if (start.run) go(start.text)
+      else setInput(start.text)
     })
     const off = listenForInput((v) => go(v))
     return () => {
@@ -54,11 +55,6 @@ export function App() {
   if (!loaded) return null
 
   const [latest, ...older] = entries
-  const theme = (t: ThemeChoice, label: string) => ({
-    label,
-    checked: settings.theme === t,
-    onSelect: () => update((s) => ({ ...s, theme: t })),
-  })
 
   return (
     <main className="app">
@@ -66,10 +62,7 @@ export function App() {
         <Menu
           label="Menu"
           items={[
-            { heading: "Theme" },
-            theme("system", "System"),
-            theme("light", "Light"),
-            theme("dark", "Dark"),
+            { label: "Settings", onSelect: () => setShowSettings(true) },
             { divider: true },
             {
               label: `Clear all ${entries.length} history item${entries.length === 1 ? "" : "s"}`,
@@ -77,7 +70,6 @@ export function App() {
               hidden: entries.length === 0,
               onSelect: clear,
             },
-            { label: "Settings", onSelect: () => setShowSettings(true) },
           ]}
         />
       </div>
@@ -93,6 +85,7 @@ export function App() {
             hero
             onDelete={() => remove(latest.id)}
             onRetry={() => retry(latest)}
+            onExpand={() => expand(latest)}
           />
         ) : (
           <p className="empty text-2">Paste a link below, or share one to Master Baiter.</p>
@@ -103,7 +96,14 @@ export function App() {
             <hr className="divider" />
             <section className="history">
               {older.map((e) => (
-                <AnswerCard key={e.id} entry={e} model={settings.model} onDelete={() => remove(e.id)} onRetry={() => retry(e)} />
+                <AnswerCard
+                  key={e.id}
+                  entry={e}
+                  model={settings.model}
+                  onDelete={() => remove(e.id)}
+                  onRetry={() => retry(e)}
+                  onExpand={() => expand(e)}
+                />
               ))}
             </section>
           </>

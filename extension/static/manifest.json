@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Master Baiter",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Skip the clickbait. Get only the answer the headline was teasing.",
   "action": { "default_popup": "popup.html", "default_title": "Beat this page" },
   "background": { "service_worker": "background.js", "type": "module" },

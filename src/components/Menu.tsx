@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { DotsIcon } from "../icons"
 
 export type MenuItem =
@@ -10,7 +10,16 @@ export type MenuItem =
 // Closes on outside click, Escape, or choosing something.
 export function Menu({ items, label, icon }: { items: MenuItem[]; label: string; icon?: ReactNode }) {
   const [open, setOpen] = useState(false)
+  const [up, setUp] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+
+  // Open upwards when the list would run off the bottom (cards near the pinned input)
+  useLayoutEffect(() => {
+    if (!open || !ref.current || !list.current) return
+    const room = window.innerHeight - 76 - ref.current.getBoundingClientRect().bottom
+    setUp(room < list.current.offsetHeight + 8)
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -36,7 +45,7 @@ export function Menu({ items, label, icon }: { items: MenuItem[]; label: string;
         {icon ?? <DotsIcon />}
       </button>
       {open && (
-        <div className="menu__list" role="menu">
+        <div className={`menu__list${up ? " menu__list--up" : ""}`} role="menu" ref={list}>
           {items.map((it, i) =>
             "divider" in it ? (
               <hr key={i} />

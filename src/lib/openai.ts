@@ -1,5 +1,5 @@
 import { clip } from "./extract"
-import { SEARCH_PROMPT, SYSTEM_PROMPT } from "./prompt"
+import { DETAIL_PROMPT, SEARCH_PROMPT, SYSTEM_PROMPT } from "./prompt"
 import type { AppSettings } from "./types"
 
 async function post(settings: AppSettings, path: string, body: unknown, ms = 30000) {
@@ -91,4 +91,21 @@ export async function askWithSearch(settings: AppSettings, url: string, log: (l:
   const parts: string[] = []
   for (const item of json.output ?? []) for (const c of item.content ?? []) if (c.type === "output_text") parts.push(c.text)
   return parts.join("").trim()
+}
+
+// ── On demand: a paragraph or two of extra detail for one card ────
+export async function askDetail(settings: AppSettings, item: Item, log: (l: string) => void = () => {}): Promise<string> {
+  const user = `${item.title}\n${clip(item.text, 6000)}`
+  log(`Asking ${settings.model} for more detail (${user.length.toLocaleString()} chars sent)`)
+  const json = await post(settings, "chat/completions", {
+    model: settings.model,
+    max_completion_tokens: 450,
+    messages: [
+      { role: "system", content: DETAIL_PROMPT },
+      { role: "user", content: user },
+    ],
+  })
+  const u = json.usage
+  log(`OpenAI replied${u ? ` (${u.prompt_tokens} tokens in, ${u.completion_tokens} out)` : ""}`)
+  return String(json.choices?.[0]?.message?.content ?? "").trim()
 }
