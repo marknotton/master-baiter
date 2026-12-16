@@ -29,6 +29,11 @@ Give it a link, get only the answer the clickbait headline was teasing. Ships as
 - Hooks on Reddit always send the post permalink (not `content-href`), so `resolve.ts` follows to the article AND keeps `reddit` for comments.
 - `siteColour.ts` samples the favicon on a canvas (fetched as a blob to avoid CORS taint), caches per host, null = brand teal; used as the stripe of done cards only.
 
+## Thumbnails, full screen, pasted text
+- Card thumbnail (`image` on Entry, setting `showThumbnails`, default on): YouTube `i.ytimg.com/vi/ID/hqdefault.jpg`, else og:image/twitter:image from the already-fetched HTML (`extract.ts pageImage`), else the Reddit post's preview (`resolve.ts`). Costs no tokens. Hidden on load error.
+- Full screen: `popup.html?full=1` in a tab (toolbar-icon right-click "Open full screen", or the expand button in the popup). All cards in a grid; popup and tab sync through the `storage` event on the history key. Only the visible window consumes `pendingUrl`.
+- The link box is a textarea: any pasted text, links picked out by `parseUrls`.
+
 ## Android share target
 `src-tauri/gen` is generated and gitignored. After `yarn tauri android init`, run `node scripts/patch-android.mjs` to add the share intent, the long-press "Beat clipboard" launcher shortcut and the `window.MasterBaiterShare` bridge. UNTESTED on a device so far. The APK is a debug build because debug-signed APKs install without a keystore.
 

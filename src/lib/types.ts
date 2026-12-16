@@ -19,6 +19,7 @@ export type AppSettings = {
   /** Extension only: beat the current tab as soon as the popup opens (off: just fill in the box) */
   autoFetchTab: boolean
   autoComments: boolean
+  showThumbnails: boolean
   redditButtons: boolean
   youtubeButtons: boolean
   /** Extension: send Chrome's own Reddit/YouTube login with requests to those sites */

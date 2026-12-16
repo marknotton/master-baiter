@@ -1,6 +1,6 @@
 import { Readability } from "@mozilla/readability"
 
-export type Article = { title: string; text: string; description?: string; icon?: string }
+export type Article = { title: string; text: string; description?: string; icon?: string; image?: string }
 
 // ── Reader-style extraction, done in code so the model only ever sees the article ────
 // Order: JSON-LD article body (cleanest) -> Readability -> plain paragraph scrape
@@ -62,6 +62,27 @@ function jsonLdDescription(doc: Document): string {
   return ""
 }
 
+// The page's preview picture (og:image / twitter:image), from the HTML already fetched so it costs nothing
+function pageImage(doc: Document, base: string): string | undefined {
+  const href =
+    [
+      'meta[property="og:image:secure_url"]',
+      'meta[property="og:image"]',
+      'meta[name="twitter:image"]',
+      'meta[name="twitter:image:src"]',
+      'meta[property="twitter:image"]',
+    ]
+      .map((q) => doc.querySelector(q)?.getAttribute("content"))
+      .find(Boolean) ?? doc.querySelector('link[rel="image_src"][href]')?.getAttribute("href")
+  if (!href) return undefined
+  try {
+    const u = new URL(href, base)
+    return u.protocol === "https:" ? u.href : undefined
+  } catch {
+    return undefined
+  }
+}
+
 // The site's own icon, taken from the page so no third party is needed
 function pageIcon(doc: Document, base: string): string | undefined {
   const href =
@@ -112,7 +133,7 @@ export function extractPage(html: string, url = "https://example.com/"): Article
   text = compact(text)
   // A meta description is often the answer itself, so keep it when the body doesn't repeat it
   if (description && !text.includes(description.slice(0, 40))) text = `${description}\n${text}`
-  return { title: best, text, description, icon: pageIcon(doc, url) }
+  return { title: best, text, description, icon: pageIcon(doc, url), image: pageImage(doc, url) }
 }
 
 /** Trim to a budget without cutting mid-sentence if we can help it */

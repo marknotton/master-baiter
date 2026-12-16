@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { AnswerCard } from "./components/AnswerCard"
-import { GearIcon, Logo } from "./icons"
+import { ExpandIcon, GearIcon, Logo } from "./icons"
 import { SettingsDialog } from "./components/SettingsDialog"
 import { useAppSettings } from "./hooks/useAppSettings"
 import { useBaiter } from "./hooks/useBaiter"
@@ -8,6 +8,7 @@ import { currentTabUrl, initialInput, isExtension, listenForInput, setAuth } fro
 import { useTheme } from "./lib/theme"
 import { parseUrls } from "./lib/urls"
 
+const fullPage = isExtension && location.search.includes("full=1")
 const optionsPage = isExtension && location.search.includes("options=1")
 
 export function App() {
@@ -20,12 +21,13 @@ export function App() {
   const [input, setInput] = useState("")
   const [notice, setNotice] = useState("")
   const [showSettings, setShowSettings] = useState(false)
+  const box = useRef<HTMLTextAreaElement>(null)
   const settingsRef = useRef(settings)
   settingsRef.current = settings
 
   const go = useCallback(
     (value: string) => {
-      if (!parseUrls(value).length) return setNotice("I couldn't find a link in that.")
+      if (!parseUrls(value).length) return setNotice("I couldn't find a link in that. Paste some text that contains one.")
       if (!settingsRef.current.apiKey) {
         setShowSettings(true)
         return setNotice("Add your OpenAI API key in settings, then try again.")
@@ -56,6 +58,14 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, go])
 
+  // Grow with the text, up to a few lines
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    el.style.height = "auto"
+    el.style.height = `${Math.min(el.scrollHeight, 110)}px`
+  }, [input, loaded])
+
   if (!loaded) return null
 
   const settingsDialog = (
@@ -74,6 +84,21 @@ export function App() {
   return (
     <main className="app">
       {/* The extension opens settings from its right-click Options entry. Everywhere else there is no right-click, so a gear. */}
+      {isExtension && !fullPage && (
+        <div className="app__top">
+          <button
+            className="btn btn--icon btn--ghost"
+            aria-label="Open full screen"
+            title="Open full screen"
+            onClick={() => {
+              chrome.tabs.create({ url: chrome.runtime.getURL("popup.html?full=1") })
+              window.close()
+            }}
+          >
+            <ExpandIcon />
+          </button>
+        </div>
+      )}
       {!isExtension && (
         <div className="app__top">
           <button className="btn btn--icon btn--ghost" aria-label="Settings" onClick={() => setShowSettings(true)}>
@@ -85,11 +110,27 @@ export function App() {
       <div className="feed">
         {notice && <p className="notice notice--error">{notice}</p>}
 
-        {latest ? (
+        {fullPage && entries.length > 0 ? (
+          <section className="history history--grid">
+            {entries.map((e) => (
+              <AnswerCard
+                key={e.id}
+                entry={e}
+                model={settings.model}
+                thumbnails={settings.showThumbnails}
+                onDelete={() => remove(e.id)}
+                onRetry={() => retry(e)}
+                onExpand={() => expand(e)}
+                onComments={() => comments(e)}
+              />
+            ))}
+          </section>
+        ) : latest ? (
           <AnswerCard
             key={latest.id}
             entry={latest}
             model={settings.model}
+            thumbnails={settings.showThumbnails}
             hero
             onDelete={() => remove(latest.id)}
             onRetry={() => retry(latest)}
@@ -113,6 +154,7 @@ export function App() {
                   key={e.id}
                   entry={e}
                   model={settings.model}
+                  thumbnails={settings.showThumbnails}
                   onDelete={() => remove(e.id)}
                   onRetry={() => retry(e)}
                   onExpand={() => expand(e)}
@@ -132,13 +174,22 @@ export function App() {
           go(input.trim() || (await currentTabUrl()) || "")
         }}
       >
-        <input
-          type="url"
-          inputMode="url"
+        {/* A textarea so pasted text keeps its line breaks; links are picked out of whatever is in it */}
+        <textarea
+          ref={box}
+          rows={1}
           value={input}
-          placeholder="Paste a link"
+          placeholder="Paste a link, or any text with links in it"
           autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
           onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault()
+              e.currentTarget.form?.requestSubmit()
+            }
+          }}
         />
         <button className="btn btn--primary">Beat</button>
       </form>

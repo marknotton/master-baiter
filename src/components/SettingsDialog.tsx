@@ -42,7 +42,8 @@ export function SettingsDialog({ settings, update, historyCount, onClear, onClos
   }
 
   const flip =
-    (k: "readerFallback" | "autoComments" | "redditButtons" | "youtubeButtons" | "autoFetchTab" | "useBrowserLogin") => (on: boolean) =>
+    (k: "readerFallback" | "showThumbnails" | "autoComments" | "redditButtons" | "youtubeButtons" | "autoFetchTab" | "useBrowserLogin") =>
+    (on: boolean) =>
       update((s) => ({ ...s, [k]: on }))
 
   return (
@@ -107,6 +108,19 @@ export function SettingsDialog({ settings, update, historyCount, onClear, onClos
               <option value="light">Light</option>
               <option value="dark">Dark</option>
             </select>
+          </div>
+        </div>
+
+        <h3 className="set-title">Cards</h3>
+        <div className="set-card">
+          <div className="set-row">
+            <div className="set-text">
+              <span className="set-label">Show a thumbnail</span>
+              <small className="set-hint">
+                A picture from the link (video thumbnail, post image or the page&apos;s preview) across the top of the card.
+              </small>
+            </div>
+            <Switch label="Show a thumbnail" checked={settings.showThumbnails} onChange={flip("showThumbnails")} />
           </div>
         </div>
 

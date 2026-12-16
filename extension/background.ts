@@ -1,6 +1,7 @@
 // ── Opening the extension with a link: right-click menu and the Reddit/YouTube page hooks ────
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({ id: "beat-link", title: "Beat this link", contexts: ["link"] })
+  chrome.contextMenus.create({ id: "open-full", title: "Open full screen", contexts: ["action"] })
   chrome.contextMenus.create({ id: "beat-page", title: "Beat this page", contexts: ["page"] })
 })
 
@@ -37,6 +38,7 @@ chrome.windows.onRemoved.addListener(async (id) => {
 })
 
 chrome.contextMenus.onClicked.addListener((info) => {
+  if (info.menuItemId === "open-full") return void chrome.tabs.create({ url: chrome.runtime.getURL("popup.html?full=1") })
   const url = info.menuItemId === "beat-link" ? info.linkUrl : info.pageUrl
   if (url) void openWith(url)
 })

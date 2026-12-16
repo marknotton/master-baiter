@@ -7,6 +7,8 @@ export type Resolved = {
   text?: string
   /** The Reddit post this link came from, if any (used to fetch comments on request) */
   reddit?: string
+  /** The post's own picture, used as the card thumbnail when the article has none */
+  image?: string
 }
 
 const URL_RE = /https?:\/\/[^\s<>"')\]]+/i
@@ -39,12 +41,16 @@ async function resolveReddit(url: string, fetcher: Fetcher): Promise<Resolved> {
   if (!/\/comments\//.test(u.pathname)) return { url: postUrl }
   const clean = `https://www.reddit.com${u.pathname.replace(/\/$/, "")}`
 
-  let post: { title?: string; selftext?: string; dest?: string; isSelf?: boolean } | null = null
+  let post: { title?: string; selftext?: string; dest?: string; isSelf?: boolean; image?: string } | null = null
   try {
     const res = await fetcher(`${clean}.json?raw_json=1`, { Accept: "application/json" })
     if (res.status < 400) {
       const d = JSON.parse(res.text)?.[0]?.data?.children?.[0]?.data
-      if (d) post = { title: d.title, selftext: d.selftext, dest: d.url_overridden_by_dest, isSelf: d.is_self }
+      if (d) {
+        const preview = d.preview?.images?.[0]?.source?.url as string | undefined
+        const thumb = typeof d.thumbnail === "string" && d.thumbnail.startsWith("http") ? d.thumbnail : undefined
+        post = { title: d.title, selftext: d.selftext, dest: d.url_overridden_by_dest, isSelf: d.is_self, image: preview ?? thumb }
+      }
     }
   } catch {
     // Blocked or not JSON: try the page itself
@@ -61,6 +67,7 @@ async function resolveReddit(url: string, fetcher: Fetcher): Promise<Resolved> {
             selftext: doc.querySelector('shreddit-post [slot="text-body"]')?.textContent?.trim(),
             dest: el.getAttribute("content-href") ?? undefined,
             isSelf: el.getAttribute("post-type") === "text",
+            image: doc.querySelector('meta[property="og:image"]')?.getAttribute("content") ?? undefined,
           }
         }
       }
@@ -71,14 +78,15 @@ async function resolveReddit(url: string, fetcher: Fetcher): Promise<Resolved> {
   if (!post) return { url: postUrl, reddit: clean }
 
   const dest = post.dest
-  if (dest && !post.isSelf && /^https?:/.test(dest) && !isReddit(host(dest))) return { url: dest, reddit: clean }
-  return { url: clean, reddit: clean, title: post.title, text: [post.title, post.selftext].filter(Boolean).join("\n") }
+  if (dest && !post.isSelf && /^https?:/.test(dest) && !isReddit(host(dest))) return { url: dest, reddit: clean, image: post.image }
+  return { url: clean, reddit: clean, image: post.image, title: post.title, text: [post.title, post.selftext].filter(Boolean).join("\n") }
 }
 
 export async function resolveUrl(input: string, fetcher: Fetcher): Promise<Resolved> {
   let url = extractUrl(input)
   if (!url) throw new Error("No link found")
   let reddit: string | undefined
+  let image: string | undefined
 
   for (let hop = 0; hop < 6; hop++) {
     const u = new URL(url)
@@ -93,7 +101,8 @@ export async function resolveUrl(input: string, fetcher: Fetcher): Promise<Resol
     if (isReddit(h)) {
       const r = await resolveReddit(url, fetcher)
       reddit = r.reddit ?? reddit
-      if (r.text || r.url === url) return { ...r, reddit }
+      image = r.image ?? image
+      if (r.text || r.url === url) return { ...r, reddit, image }
       url = r.url
       continue
     }
@@ -115,12 +124,12 @@ export async function resolveUrl(input: string, fetcher: Fetcher): Promise<Resol
         .map((a) => a.getAttribute("href")!)
         .find((href) => !isGoogleRedirector(host(href)))
       const next = [refresh, canonical, anchor].find((c) => c && !isGoogleRedirector(host(c)))
-      if (!next) return { url, reddit }
+      if (!next) return { url, reddit, image }
       url = next
       continue
     }
 
-    return { url, reddit }
+    return { url, reddit, image }
   }
-  return { url, reddit }
+  return { url, reddit, image }
 }

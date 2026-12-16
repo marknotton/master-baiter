@@ -204,6 +204,8 @@ export function listenForInput(fn: (input: string) => void): () => void {
   const onStash = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
     const url = changes.pendingUrl?.newValue
     if (area !== "session" || typeof url !== "string") return
+    // Only the window being looked at takes it, so a popup and a full-screen tab never both beat the same link
+    if (document.visibilityState !== "visible") return
     chrome.storage.session.remove("pendingUrl")
     fn(url)
   }

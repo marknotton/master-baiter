@@ -229,3 +229,19 @@ describe("dominantColour", () => {
     expect(dominantColour(px(255, 255, 255))).toBeNull()
   })
 })
+
+// ── Thumbnails and pasted text ────
+
+describe("thumbnails and link picking", () => {
+  it("reads og:image from the page", () => {
+    const html = `<html><head><title>T</title><meta property="og:image" content="/img/a.jpg"></head><body><p>${"word ".repeat(80)}</p></body></html>`
+    expect(extractPage(html, "https://example.com/post").image).toBe("https://example.com/img/a.jpg")
+  })
+  it("finds links in messy text and trims punctuation", () => {
+    expect(parseUrls("Look (https://a.com/x), and https://b.com/y. Also https://a.com/x!\nhttps://c.com/z…")).toEqual([
+      "https://a.com/x",
+      "https://b.com/y",
+      "https://c.com/z",
+    ])
+  })
+})

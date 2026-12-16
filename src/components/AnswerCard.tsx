@@ -32,6 +32,8 @@ function stamp(t: number): string {
 type Props = {
   entry: Entry
   model: string
+  /** Show the preview picture across the top (Settings) */
+  thumbnails?: boolean
   /** The newest card is shown big at the top, the rest are compact */
   hero?: boolean
   onDelete: () => void
@@ -42,7 +44,7 @@ type Props = {
   onComments: () => Promise<void>
 }
 
-export function AnswerCard({ entry, model, hero, onDelete, onRetry, onExpand, onComments }: Props) {
+export function AnswerCard({ entry, model, thumbnails, hero, onDelete, onRetry, onExpand, onComments }: Props) {
   const [loadingComments, setLoadingComments] = useState(false)
   const [commentsError, setCommentsError] = useState("")
   const loadComments = async () => {
@@ -56,6 +58,7 @@ export function AnswerCard({ entry, model, hero, onDelete, onRetry, onExpand, on
     setLoadingComments(false)
   }
   const [copied, setCopied] = useState("")
+  const [thumbFailed, setThumbFailed] = useState(false)
   const [stripe, setStripe] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
   const [debug, setDebug] = useState(false)
@@ -111,6 +114,17 @@ export function AnswerCard({ entry, model, hero, onDelete, onRetry, onExpand, on
       className={`answer answer--${entry.status}${hero ? " answer--hero" : ""}`}
       style={entry.status === "done" && stripe ? ({ "--status": stripe } as CSSProperties) : undefined}
     >
+      {thumbnails && entry.status === "done" && entry.image && !thumbFailed && (
+        // Hotlink-protected or broken pictures just vanish, and no picture reserves no space
+        <img
+          className="answer__thumb"
+          src={entry.image}
+          alt=""
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setThumbFailed(true)}
+        />
+      )}
       <div className="answer__main">
         {entry.status === "done" && (
           <>

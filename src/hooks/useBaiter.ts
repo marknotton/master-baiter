@@ -29,7 +29,24 @@ export function useBaiter(settings: AppSettings, ready: boolean) {
     [],
   )
 
+  // The popup and the full-screen tab share one history: a change made in the other window shows up here live.
+  // That update must not be saved straight back, or the two windows would keep rewriting each other.
+  const fromOtherWindow = useRef(false)
   useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== "master-baiter:history") return
+      fromOtherWindow.current = true
+      setEntries(loadHistory())
+    }
+    window.addEventListener("storage", onStorage)
+    return () => window.removeEventListener("storage", onStorage)
+  }, [])
+
+  useEffect(() => {
+    if (fromOtherWindow.current) {
+      fromOtherWindow.current = false
+      return
+    }
     const t = setTimeout(() => saveHistory(entries), 250)
     return () => clearTimeout(t)
   }, [entries])
@@ -68,6 +85,7 @@ export function useBaiter(settings: AppSettings, ready: boolean) {
           text: o.text,
           usage: o.usage,
           icon: o.icon,
+          image: o.image,
           reddit: o.reddit,
           video: o.video,
           comments: undefined,

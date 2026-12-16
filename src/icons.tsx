@@ -44,6 +44,11 @@ export const CloseIcon = () => (
   </Icon>
 )
 
+export const ExpandIcon = () => (
+  <Icon>
+    <path d="M9.5 2.5h4v4M13.5 2.5 8.5 7.5M6.5 13.5h-4v-4M2.5 13.5l5-5" />
+  </Icon>
+)
 export const DotsIcon = () => (
   <Icon>
     <circle cx="3" cy="8" r="0.8" fill="currentColor" />

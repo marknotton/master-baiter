@@ -81,7 +81,7 @@ async function ladder(
   url: string,
   fetcher: Fetcher,
   opts: { readerFallback: boolean; onStep?: (s: string) => void; log?: Log; deadline?: number },
-  seen: { icon?: string },
+  seen: { icon?: string; image?: string },
 ): Promise<Page | null> {
   const step = opts.onStep ?? (() => {})
   const log = opts.log ?? (() => {})
@@ -97,6 +97,7 @@ async function ladder(
     const a = extractPage(direct.text, direct.url)
     links = discovered(direct.text, direct.url)
     seen.icon = a.icon
+    seen.image = a.image
     log(`Extracted ${a.text.length.toLocaleString()} chars from the page${a.text.length < GOOD ? " (too little to use)" : ""}`)
     if (usable(a)) return { ...a, via: "page" }
     shell = direct.text
@@ -173,9 +174,9 @@ async function ladder(
 
 // Whichever rung wins, the card still gets the site's icon if the page itself told us where it is
 export async function fetchArticle(url: string, fetcher: Fetcher, opts: Parameters<typeof ladder>[2]): Promise<Page | null> {
-  const seen: { icon?: string } = {}
+  const seen: { icon?: string; image?: string } = {}
   const page = await ladder(url, fetcher, opts, seen)
-  return page ? { ...page, icon: page.icon ?? seen.icon } : null
+  return page ? { ...page, icon: page.icon ?? seen.icon, image: page.image ?? seen.image } : null
 }
 
 export { clip }

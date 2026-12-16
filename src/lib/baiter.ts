@@ -19,6 +19,7 @@ export type Outcome =
       text?: string
       usage?: Usage
       icon?: string
+      image?: string
       reddit?: string
       video?: boolean
     }
@@ -75,7 +76,7 @@ export function statusFromLog(line: string): string | null {
 const roundUsage = (u?: Usage): Usage | undefined =>
   u ? { ...u, input: Math.round(u.input), output: Math.round(u.output), calls: Math.max(1, Math.round(u.calls)) } : undefined
 
-type Got = { job: Job; source: string; page: Page | null; reddit?: string }
+type Got = { job: Job; source: string; page: Page | null; reddit?: string; image?: string }
 
 // ── Link(s) in, answer(s) out ────
 // 1 follow each link and read it in code (in parallel), 2 send all the text in ONE AI request,
@@ -136,7 +137,10 @@ export async function beatMany(jobs: Job[], hooks: Hooks): Promise<void> {
               "Reading the page",
             )
       if (page) log(`Using ${page.via} text (${page.text.length.toLocaleString()} chars), title: ${page.title || "none"}`)
-      got.push({ job, source: resolved.url, page, reddit: resolved.reddit })
+      // YouTube's own thumbnail, else the page's preview picture, else the Reddit post's
+      const ytId = youtubeId(resolved.url)
+      const image = ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : (page?.image ?? resolved.image)
+      got.push({ job, source: resolved.url, page, reddit: resolved.reddit, image })
     } catch (e) {
       const error = e instanceof Error ? e.message : String(e)
       onResult({ id: job.id, ok: false, error })
@@ -158,6 +162,7 @@ export async function beatMany(jobs: Job[], hooks: Hooks): Promise<void> {
       text: g.page ? clip(g.page.text, 3500) : undefined,
       usage: roundUsage(usage.get(g.job.id)),
       icon: g.page?.icon,
+      image: g.image,
       reddit: g.reddit,
       video: g.page?.video,
     })

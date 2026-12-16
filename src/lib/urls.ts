@@ -3,7 +3,7 @@
 const URL_G = /https?:\/\/[^\s<>"')\],]+/gi
 
 export function parseUrls(input: string): string[] {
-  const found = (input.match(URL_G) ?? []).map((u) => u.replace(/[.;:!?]+$/, ""))
+  const found = (input.match(URL_G) ?? []).map((u) => u.replace(/[.;:!?…”’]+$/, ""))
   return [...new Set(found)]
 }
 
