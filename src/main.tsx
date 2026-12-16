@@ -6,6 +6,8 @@ import "./styles.css"
 
 document.documentElement.classList.add(isDesktop ? "is-desktop" : "is-web")
 if (isExtension) document.documentElement.classList.add("is-extension")
+// Right-click the toolbar icon, then Options: settings in a full tab (see options_ui in the manifest)
+if (isExtension && location.search.includes("options=1")) document.documentElement.classList.add("is-options")
 
 // Offline support only for the hosted web build
 if (!isDesktop && !isExtension && import.meta.env.PROD && "serviceWorker" in navigator) {

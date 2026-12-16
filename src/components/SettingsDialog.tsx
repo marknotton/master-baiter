@@ -8,10 +8,14 @@ import type { AppSettings, ThemeChoice } from "../lib/types"
 type Props = {
   settings: AppSettings
   update: (fn: (s: AppSettings) => AppSettings) => void
+  historyCount: number
+  onClear: () => void
   onClose: () => void
 }
 
-export function SettingsDialog({ settings, update, onClose }: Props) {
+export function SettingsDialog({ settings, update, historyCount, onClear, onClose }: Props) {
+  // Deleting history can't be undone, so it takes two presses
+  const [sure, setSure] = useState(false)
   // The key is typed into a draft and only stored when Save is pressed, so it's clear when it has taken effect
   const [key, setKey] = useState(settings.apiKey)
   const saved = !!settings.apiKey && key.trim() === settings.apiKey
@@ -235,6 +239,32 @@ export function SettingsDialog({ settings, update, onClose }: Props) {
             </div>
           </>
         )}
+
+        <h3 className="set-title">History</h3>
+        <div className="set-card">
+          <div className="set-row">
+            <div className="set-text">
+              <span className="set-label">Clear history</span>
+              <small className="set-hint">
+                {historyCount
+                  ? `Deletes all ${historyCount} saved answer${historyCount === 1 ? "" : "s"} from this device.`
+                  : "Nothing saved yet."}
+              </small>
+            </div>
+            <button
+              className="btn btn--secondary"
+              disabled={!historyCount}
+              style={sure ? { color: "var(--error)" } : undefined}
+              onClick={() => {
+                if (!sure) return setSure(true)
+                onClear()
+                setSure(false)
+              }}
+            >
+              {sure ? "Press again to delete" : "Clear"}
+            </button>
+          </div>
+        </div>
 
         <p className="set-about">
           Master Baiter v{__APP_VERSION__} ·{" "}

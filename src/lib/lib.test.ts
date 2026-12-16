@@ -214,3 +214,18 @@ describe("chaptersFrom", () => {
     expect(chaptersFrom("0:00 Intro\n1:30 Main bit\nnot a chapter")).toContain("Intro")
   })
 })
+
+// ── Site colour ────
+import { dominantColour } from "./siteColour"
+
+describe("dominantColour", () => {
+  const px = (r: number, g: number, b: number, n = 50) => new Uint8ClampedArray(Array.from({ length: n }, () => [r, g, b, 255]).flat())
+  it("picks a colourful shade", () => {
+    expect(dominantColour(px(220, 30, 30))).toMatch(/^hsl\((35[0-9]|[0-9]|1[0-9]?) /)
+  })
+  it("ignores greys, black and white", () => {
+    expect(dominantColour(px(128, 128, 128))).toBeNull()
+    expect(dominantColour(px(0, 0, 0))).toBeNull()
+    expect(dominantColour(px(255, 255, 255))).toBeNull()
+  })
+})

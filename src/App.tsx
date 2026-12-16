@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { AnswerCard } from "./components/AnswerCard"
-import { Menu } from "./components/Menu"
-import { Logo } from "./icons"
+import { GearIcon, Logo } from "./icons"
 import { SettingsDialog } from "./components/SettingsDialog"
 import { useAppSettings } from "./hooks/useAppSettings"
 import { useBaiter } from "./hooks/useBaiter"
-import { currentTabUrl, initialInput, listenForInput, setAuth } from "./lib/platform"
+import { currentTabUrl, initialInput, isExtension, listenForInput, setAuth } from "./lib/platform"
 import { useTheme } from "./lib/theme"
 import { parseUrls } from "./lib/urls"
+
+const optionsPage = isExtension && location.search.includes("options=1")
 
 export function App() {
   const { settings, update, loaded } = useAppSettings()
@@ -38,7 +39,7 @@ export function App() {
 
   // ── Auto-run on open (shared links, clipboard, current tab) ────
   useEffect(() => {
-    if (!loaded) return
+    if (!loaded || optionsPage) return
     if (!settings.apiKey) setShowSettings(true)
     let gone = false
     initialInput(settingsRef.current.autoFetchTab).then((start) => {
@@ -57,25 +58,29 @@ export function App() {
 
   if (!loaded) return null
 
+  const settingsDialog = (
+    <SettingsDialog
+      settings={settings}
+      update={update}
+      historyCount={entries.length}
+      onClear={clear}
+      onClose={() => (optionsPage ? window.close() : setShowSettings(false))}
+    />
+  )
+  if (optionsPage) return settingsDialog
+
   const [latest, ...older] = entries
 
   return (
     <main className="app">
-      <div className="app__top">
-        <Menu
-          label="Menu"
-          items={[
-            { label: "Settings", onSelect: () => setShowSettings(true) },
-            { divider: true },
-            {
-              label: `Clear all ${entries.length} history item${entries.length === 1 ? "" : "s"}`,
-              danger: true,
-              hidden: entries.length === 0,
-              onSelect: clear,
-            },
-          ]}
-        />
-      </div>
+      {/* The extension opens settings from its right-click Options entry. Everywhere else there is no right-click, so a gear. */}
+      {!isExtension && (
+        <div className="app__top">
+          <button className="btn btn--icon btn--ghost" aria-label="Settings" onClick={() => setShowSettings(true)}>
+            <GearIcon />
+          </button>
+        </div>
+      )}
 
       <div className="feed">
         {notice && <p className="notice notice--error">{notice}</p>}
@@ -138,7 +143,7 @@ export function App() {
         <button className="btn btn--primary">Beat</button>
       </form>
 
-      {showSettings && <SettingsDialog settings={settings} update={update} onClose={() => setShowSettings(false)} />}
+      {showSettings && settingsDialog}
     </main>
   )
 }

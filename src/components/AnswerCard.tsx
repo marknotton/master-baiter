@@ -1,8 +1,9 @@
-import { useState } from "react"
+import { useEffect, useState, type CSSProperties } from "react"
 import { LinkIcon } from "../icons"
 import { aiPrompt, debugReport, type Entry } from "../lib/history"
 import { openExternal, runtimeLabel } from "../lib/platform"
 import { Favicon } from "./Favicon"
+import { siteColour } from "../lib/siteColour"
 import { Menu } from "./Menu"
 import { Inline, Prose, splitAnswer } from "./Prose"
 
@@ -55,6 +56,7 @@ export function AnswerCard({ entry, model, hero, onDelete, onRetry, onExpand, on
     setLoadingComments(false)
   }
   const [copied, setCopied] = useState("")
+  const [stripe, setStripe] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
   const [debug, setDebug] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -76,6 +78,18 @@ export function AnswerCard({ entry, model, hero, onDelete, onRetry, onExpand, on
     }
     setOpen(true)
   }
+  // The stripe of a finished card takes the colour of the site's icon (red and orange stay for failed and working)
+  const siteHost = hostOf(entry.source ?? entry.original.match(/https?:\/\/\S+/)?.[0] ?? entry.original)
+  useEffect(() => {
+    if (entry.status !== "done" || !siteHost) return
+    let gone = false
+    siteColour(siteHost, [entry.icon, `https://www.google.com/s2/favicons?domain=${encodeURIComponent(siteHost)}&sz=64`]).then(
+      (c) => !gone && setStripe(c),
+    )
+    return () => {
+      gone = true
+    }
+  }, [entry.status, siteHost, entry.icon])
   const link = entry.original.match(/https?:\/\/\S+/)?.[0] ?? entry.original
   const target = entry.source ?? link
   const differs = !!entry.source && entry.source !== link
@@ -93,7 +107,10 @@ export function AnswerCard({ entry, model, hero, onDelete, onRetry, onExpand, on
   const report = () => debugReport(entry, { version: __APP_VERSION__, runtime: runtimeLabel, model })
 
   return (
-    <article className={`answer answer--${entry.status}${hero ? " answer--hero" : ""}`}>
+    <article
+      className={`answer answer--${entry.status}${hero ? " answer--hero" : ""}`}
+      style={entry.status === "done" && stripe ? ({ "--status": stripe } as CSSProperties) : undefined}
+    >
       <div className="answer__main">
         {entry.status === "done" && (
           <>

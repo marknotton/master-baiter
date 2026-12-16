@@ -23,6 +23,12 @@ Give it a link, get only the answer the clickbait headline was teasing. Ships as
 - `extension/content.ts` is a standalone content script (no imports, own build entry). With `redditButtons` / `youtubeButtons` on (default off, read from `chrome.storage.local`, live via `onChanged`) it injects a shadow-DOM hook after each `shreddit-post` timestamp and on YouTube thumbnails/Shorts. A click messages `background.ts`, which stores `pendingUrl` in session storage and tries `chrome.action.openPopup()`, falling back to a small popup window (focused and reused if open). The popup listens to `storage.onChanged` so it updates live. YouTube hooks are always visible (hover was unreliable). Untested on the real sites.
 - `autoComments` (default off) makes `useBaiter` run the Reddit comment summary straight after a Reddit post is answered (extra tokens). YouTube comments are not implemented.
 
+## Menus, settings entry, card colours
+- `Menu.tsx` renders its list in a fixed portal on `<body>`, measured and clamped inside the window (never clipped).
+- No top "…" menu. Extension: right-click icon > Options opens `popup.html?options=1` (manifest `options_ui`, `is-options` class, App renders only SettingsDialog). Other runtimes: a gear. "Clear history" lives in Settings.
+- Hooks on Reddit always send the post permalink (not `content-href`), so `resolve.ts` follows to the article AND keeps `reddit` for comments.
+- `siteColour.ts` samples the favicon on a canvas (fetched as a blob to avoid CORS taint), caches per host, null = brand teal; used as the stripe of done cards only.
+
 ## Android share target
 `src-tauri/gen` is generated and gitignored. After `yarn tauri android init`, run `node scripts/patch-android.mjs` to add the share intent, the long-press "Beat clipboard" launcher shortcut and the `window.MasterBaiterShare` bridge. UNTESTED on a device so far. The APK is a debug build because debug-signed APKs install without a keystore.
 

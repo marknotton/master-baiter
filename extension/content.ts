@@ -73,8 +73,7 @@ function redditLink(post: Element): string {
   const permalink = post.getAttribute("permalink") || ""
   const abs = permalink ? new URL(permalink, location.origin).href : ""
   const href = post.getAttribute("content-href") || ""
-  // External articles beat the article itself. Reddit's own media and self posts beat the post page.
-  if (/^https?:/i.test(href) && !/(^|\.)(reddit\.com|redd\.it|redditmedia\.com)$/i.test(new URL(href).hostname)) return href
+  // Always go through the post: the app follows it to the linked article itself, and that is the only way the comments are available
   return abs || href
 }
 
