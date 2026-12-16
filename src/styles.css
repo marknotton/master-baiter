@@ -86,7 +86,10 @@ body {
   -webkit-font-smoothing: antialiased;
   user-select: none;
 }
-#root { position: fixed; inset: 0; overflow-y: auto; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+/* No bottom padding here: the footer carries the bottom inset itself so its solid background reaches the screen edge */
+#root { position: fixed; inset: 0; overflow-y: auto; padding: env(safe-area-inset-top) 0 0; }
+/* Solid strip behind the status bar so cards don't scroll under its clock and icons */
+body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: var(--bg); z-index: 30; pointer-events: none; }
 .is-web { --appbar-h: 0px; }
 .is-extension body { width: 380px; min-height: 600px; }
 .is-extension .app { min-height: 600px; }
