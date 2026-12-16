@@ -29,7 +29,7 @@ export default defineConfig({
     emptyOutDir: true,
     target: "chrome111",
     rollupOptions: {
-      input: { popup: "extension/popup.html", background: "extension/background.ts" },
+      input: { popup: "extension/popup.html", background: "extension/background.ts", content: "extension/content.ts" },
       output: {
         entryFileNames: "[name].js",
         chunkFileNames: "chunks/[name].js",

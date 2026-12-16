@@ -7,6 +7,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   theme: "system",
   readerFallback: true,
   autoFetchTab: false,
+  autoComments: false,
+  redditButtons: false,
+  youtubeButtons: false,
   useBrowserLogin: true,
   redditCookie: "",
 }
@@ -22,6 +25,9 @@ export function sanitiseAppSettings(raw: unknown): AppSettings {
     theme: THEMES.includes(o.theme as ThemeChoice) ? (o.theme as ThemeChoice) : "system",
     readerFallback: typeof o.readerFallback === "boolean" ? o.readerFallback : true,
     autoFetchTab: o.autoFetchTab === true,
+    autoComments: o.autoComments === true,
+    redditButtons: o.redditButtons === true,
+    youtubeButtons: o.youtubeButtons === true,
     useBrowserLogin: o.useBrowserLogin !== false,
     redditCookie: typeof o.redditCookie === "string" ? o.redditCookie.trim() : "",
   }

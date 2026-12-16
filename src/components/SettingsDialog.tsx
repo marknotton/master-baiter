@@ -104,20 +104,62 @@ export function SettingsDialog({ settings, update, onClose }: Props) {
           </span>
         </label>
 
+        <label className="field field--check">
+          <input
+            type="checkbox"
+            checked={settings.autoComments}
+            onChange={(e) => update((s) => ({ ...s, autoComments: e.target.checked }))}
+          />
+          <span>
+            Summarise Reddit comments automatically
+            <small className="text-3">
+              Off by default. This costs extra API tokens on every Reddit post, so leave it off unless you want it. The button on each card
+              still works on demand.
+            </small>
+          </span>
+        </label>
+
         {isExtension && (
-          <label className="field field--check">
-            <input
-              type="checkbox"
-              checked={settings.autoFetchTab}
-              onChange={(e) => update((s) => ({ ...s, autoFetchTab: e.target.checked }))}
-            />
-            <span>
-              Beat the current tab as soon as the popup opens
-              <small className="text-3">
-                Off by default. The popup always fills the box with the tab&apos;s link, then you press Beat.
-              </small>
-            </span>
-          </label>
+          <>
+            <label className="field field--check">
+              <input
+                type="checkbox"
+                checked={settings.redditButtons}
+                onChange={(e) => update((s) => ({ ...s, redditButtons: e.target.checked }))}
+              />
+              <span>
+                Add a Master Baiter hook to Reddit posts
+                <small className="text-3">
+                  Off by default. A small hook next to each post&apos;s time on Reddit lists. Click it to beat that post in a panel on the
+                  page.
+                </small>
+              </span>
+            </label>
+            <label className="field field--check">
+              <input
+                type="checkbox"
+                checked={settings.youtubeButtons}
+                onChange={(e) => update((s) => ({ ...s, youtubeButtons: e.target.checked }))}
+              />
+              <span>
+                Add a Master Baiter hook to YouTube thumbnails and Shorts
+                <small className="text-3">Off by default. Appears in the corner when you hover a thumbnail.</small>
+              </span>
+            </label>
+            <label className="field field--check">
+              <input
+                type="checkbox"
+                checked={settings.autoFetchTab}
+                onChange={(e) => update((s) => ({ ...s, autoFetchTab: e.target.checked }))}
+              />
+              <span>
+                Beat the current tab as soon as the popup opens
+                <small className="text-3">
+                  Off by default. The popup always fills the box with the tab&apos;s link, then you press Beat.
+                </small>
+              </span>
+            </label>
+          </>
         )}
 
         <section className="field">

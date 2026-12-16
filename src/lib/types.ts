@@ -18,6 +18,9 @@ export type AppSettings = {
   readerFallback: boolean
   /** Extension only: beat the current tab as soon as the popup opens (off: just fill in the box) */
   autoFetchTab: boolean
+  autoComments: boolean
+  redditButtons: boolean
+  youtubeButtons: boolean
   /** Extension: send Chrome's own Reddit/YouTube login with requests to those sites */
   useBrowserLogin: boolean
   /** App: a saved Reddit login (a Cookie header copied from the extension). Never leaves the device except to Reddit. */

@@ -20,6 +20,7 @@ export function useBaiter(settings: AppSettings, ready: boolean) {
   const entriesRef = useRef(entries)
   entriesRef.current = entries
   const running = useRef(new Map<string, number>())
+  const commentsRef = useRef<(e: Entry) => Promise<void>>(undefined)
   const settingsRef = useRef(settings)
   settingsRef.current = settings
 
@@ -74,6 +75,12 @@ export function useBaiter(settings: AppSettings, ready: boolean) {
           step: undefined,
           error: undefined,
         })
+        // Off by default because it costs a second AI call. The manual button on the card does the same thing.
+        if (settingsRef.current.autoComments && o.reddit) {
+          commentsRef
+            .current?.({ id: o.id, reddit: o.reddit, title: o.title } as Entry)
+            .catch((err) => log(o.id, `Comments: ${err instanceof Error ? err.message : "failed"}`))
+        }
       }
 
       // Last line of defence against a card stuck on "working"
@@ -216,6 +223,8 @@ export function useBaiter(settings: AppSettings, ready: boolean) {
     },
     [log, patch],
   )
+
+  commentsRef.current = comments
 
   return { entries, submit, remove, clear, retry, expand, comments }
 }

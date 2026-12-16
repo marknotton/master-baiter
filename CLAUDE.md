@@ -19,6 +19,10 @@ Give it a link, get only the answer the clickbait headline was teasing. Ships as
 - `reddit.ts`: comments are fetched ONLY when the user presses "Summarise the Reddit comments" on a card (saves tokens). Logged-out `.json` is blocked, so login is used: extension sends Chrome cookies (`useBrowserLogin`), the app uses a pasted Cookie header (`redditCookie`, Settings, can be removed). Tauri http needs the `unsafe-headers` feature to send `Cookie`.
 - Extension permissions now include `cookies` and `scripting`. None of this is live-tested (sandbox can't reach YouTube/Reddit).
 
+## Page buttons and auto comments
+- `extension/content.ts` is a standalone content script (no imports, own build entry). With `redditButtons` / `youtubeButtons` on (default off, read from `chrome.storage.local`, live via `onChanged`) it injects a shadow-DOM hook after each `shreddit-post` timestamp and on YouTube thumbnails/Shorts. A click opens `popup.html?url=` in an iframe panel on the page (needs `web_accessible_resources`). Untested on the real sites.
+- `autoComments` (default off) makes `useBaiter` run the Reddit comment summary straight after a Reddit post is answered (extra tokens). YouTube comments are not implemented.
+
 ## Android share target
 `src-tauri/gen` is generated and gitignored. After `yarn tauri android init`, run `node scripts/patch-android.mjs` to add the share intent, the long-press "Beat clipboard" launcher shortcut and the `window.MasterBaiterShare` bridge. UNTESTED on a device so far. The APK is a debug build because debug-signed APKs install without a keystore.
 
