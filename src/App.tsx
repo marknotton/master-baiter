@@ -4,7 +4,7 @@ import { Menu } from "./components/Menu"
 import { SettingsDialog } from "./components/SettingsDialog"
 import { useAppSettings } from "./hooks/useAppSettings"
 import { useBaiter } from "./hooks/useBaiter"
-import { initialInput, listenForInput } from "./lib/platform"
+import { currentTabUrl, initialInput, listenForInput } from "./lib/platform"
 import { useTheme } from "./lib/theme"
 import { parseUrls } from "./lib/urls"
 
@@ -112,9 +112,10 @@ export function App() {
 
       <form
         className="footer"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault()
-          go(input)
+          // Nothing typed: in the extension, beat the tab you're on
+          go(input.trim() || (await currentTabUrl()) || "")
         }}
       >
         <input

@@ -81,6 +81,13 @@ async function takeShortcutClipboard(): Promise<string | null> {
   return /https?:\/\//i.test(clip) ? clip : null
 }
 
+/** Extension only: the link of the tab you are looking at */
+export async function currentTabUrl(): Promise<string | null> {
+  if (!isExtension) return null
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
+  return tab?.url?.startsWith("http") ? tab.url : null
+}
+
 export type Start = { text: string; run: boolean }
 
 /** What to do on open: `run` starts it straight away, otherwise the text just fills the input box */
