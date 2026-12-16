@@ -137,13 +137,23 @@ export async function readClipboard(): Promise<string> {
 }
 
 // ── Where does the link come from? ────
-type ShareBridge = { consume: () => string; wantsClipboard: () => boolean }
+type ShareBridge = { consume: () => string; wantsClipboard: () => boolean; installApk?: (url: string) => void }
 
 // Android: the share sheet hands text to MainActivity (see scripts/patch-android.mjs), which exposes it here
 const bridge = () => (window as unknown as { MasterBaiterShare?: ShareBridge }).MasterBaiterShare
 
 function takeShared(): string | null {
   return bridge()?.consume() || null
+}
+
+export const isAndroid = isDesktop && /Android/i.test(typeof navigator === "undefined" ? "" : navigator.userAgent)
+
+/** Android: download this APK and open the system installer. Progress arrives as 'mb-update' events. False if the bridge is missing (an older build). */
+export function installApk(url: string): boolean {
+  const b = bridge()
+  if (!b?.installApk) return false
+  b.installApk(url)
+  return true
 }
 
 // The launcher shortcut "Beat clipboard" asks for the clipboard explicitly

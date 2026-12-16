@@ -264,3 +264,27 @@ describe("beatenKey", () => {
     ).toEqual(["a.com/x"])
   })
 })
+
+// ── Updater ────
+import { isNewer, pickRelease } from "./updater"
+
+describe("updater", () => {
+  it("compares versions numerically", () => {
+    expect(isNewer("0.4.10", "0.4.9")).toBe(true)
+    expect(isNewer("v0.5.0", "0.4.9")).toBe(true)
+    expect(isNewer("0.4.8", "0.4.8")).toBe(false)
+    expect(isNewer("0.4.7", "0.4.8")).toBe(false)
+  })
+  it("finds the APK in a release", () => {
+    const r = pickRelease({
+      tag_name: "v0.4.8",
+      body: "notes",
+      assets: [
+        { name: "master-baiter-extension.zip", browser_download_url: "https://github.com/x/e.zip" },
+        { name: "master-baiter.apk", browser_download_url: "https://github.com/x/a.apk" },
+      ],
+    })
+    expect(r).toEqual({ version: "0.4.8", apkUrl: "https://github.com/x/a.apk", notes: "notes" })
+    expect(pickRelease({ tag_name: "v1", assets: [] })).toBeNull()
+  })
+})

@@ -86,6 +86,7 @@ body {
   -webkit-font-smoothing: antialiased;
   user-select: none;
 }
+/* The footer keeps only half the nav-bar inset (the gesture handle is a thin line near the very edge), so the input sits low */
 /* No bottom padding here: the footer carries the bottom inset itself so its solid background reaches the screen edge */
 #root { position: fixed; inset: 0; overflow-y: auto; padding: env(safe-area-inset-top) 0 0; }
 /* Solid strip behind the status bar so cards don't scroll under its clock and icons */
@@ -114,7 +115,7 @@ a { color: var(--accent-ink); }
 .empty p { max-width: 280px; }
 
 /* Pinned input: solid so cards scrolling underneath never show through */
-.footer { position: sticky; bottom: 0; z-index: 6; display: flex; gap: 8px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--border-input); }
+.footer { position: sticky; bottom: 0; z-index: 6; display: flex; gap: 8px; padding: 10px 16px calc(4px + env(safe-area-inset-bottom) * 0.5); background: var(--bg); border-top: 1px solid var(--border-input); }
 .footer textarea { flex: 1; resize: none; line-height: 1.35; max-height: 110px; }
 
 /* ── Buttons ────────────────────────────────────────────────── */
@@ -237,3 +238,7 @@ a { color: var(--accent-ink); }
 .is-full, .is-full body, .is-full #root { overscroll-behavior: auto; }
 /* Full page: a strong blue backdrop so the settings dialog clearly stands apart from the cards */
 .is-full .modal-backdrop { background: rgba(8, 36, 110, 0.82); backdrop-filter: blur(3px); }
+
+/* ── Update banner (Android) ── */
+.update { display: flex; align-items: center; gap: 8px; margin: 8px 16px 0; padding: 8px 10px; background: var(--accent-soft); border: 1px solid var(--accent-border); border-radius: var(--radius); color: var(--text); font-size: 13px; }
+.update__text { flex: 1; min-width: 0; }

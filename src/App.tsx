@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { AnswerCard } from "./components/AnswerCard"
 import { GearIcon, Logo } from "./icons"
 import { SettingsDialog } from "./components/SettingsDialog"
+import { UpdateBanner } from "./components/UpdateBanner"
 import { useAppSettings } from "./hooks/useAppSettings"
 import { useBaiter } from "./hooks/useBaiter"
+import { useUpdate } from "./hooks/useUpdate"
 import { currentTabUrl, initialInput, isExtension, listenForInput, setAuth } from "./lib/platform"
 import { useTheme } from "./lib/theme"
 import { parseUrls } from "./lib/urls"
@@ -15,6 +17,7 @@ export function App() {
   const { settings, update, loaded } = useAppSettings()
   useTheme(settings.theme)
   const { entries, submit, remove, clear, retry, expand, comments } = useBaiter(settings, loaded)
+  const update_ = useUpdate(loaded)
   // Logins are read at fetch time, so keep them current before any request goes out
   setAuth({ redditCookie: settings.redditCookie, browserLogin: settings.useBrowserLogin })
 
@@ -120,6 +123,8 @@ export function App() {
           </button>
         </div>
       )}
+
+      <UpdateBanner state={update_.state} hidden={update_.hidden} onStart={update_.start} onDismiss={update_.dismiss} />
 
       <div className="feed">
         {notice && <p className="notice notice--error">{notice}</p>}

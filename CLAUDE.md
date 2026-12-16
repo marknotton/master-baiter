@@ -34,6 +34,11 @@ Give it a link, get only the answer the clickbait headline was teasing. Ships as
 - Full screen: `popup.html?full=1` in a tab (toolbar-icon right-click "Open full screen", or the expand button in the popup). A header (logo, name, search by keyword or site, settings) and a CSS-columns masonry of cards; the page scrolls on the window (html overflow auto, body MUST stay overflow visible or sticky bars stick to body; overscroll-behavior must not be none or Chrome ignores the wheel in the extension tab: both found by running the built extension in headless Chromium with --load-extension). No expand icon in the popup; popup and tab sync through the `storage` event on the history key. Only the visible window consumes `pendingUrl`.
 - The link box is a textarea: any pasted text, links picked out by `parseUrls`.
 
+## Android self-update
+- `updater.ts` + `useUpdate.ts` + `UpdateBanner.tsx`: on launch (Android only) the app reads GitHub's latest release, and if newer shows a banner. Update calls `window.MasterBaiterShare.installApk(url)` (Kotlin, added by `patch-android.mjs`): downloads to cache, then opens the system installer through our own `UpdateFileProvider` (authority `<applicationId>.updates`). Progress comes back as `mb-update` events. Needs `REQUEST_INSTALL_PACKAGES` (the user must allow "install unknown apps" once).
+- Android only installs an update signed with the SAME key. CI machines invent a new debug key each run, so `scripts/android-debug.keystore` (standard debug key, password `android`, committed on purpose) is copied over `~/.android/debug.keystore` by the patch script. The first build with this is the first that can be updated in place; older installs must be uninstalled once. Never regenerate that keystore.
+- UNTESTED on a device (no Android SDK in the sandbox).
+
 ## Android share target
 `src-tauri/gen` is generated and gitignored. After `yarn tauri android init`, run `node scripts/patch-android.mjs` to add the share intent, the long-press "Beat clipboard" launcher shortcut and the `window.MasterBaiterShare` bridge. UNTESTED on a device so far. The APK is a debug build because debug-signed APKs install without a keystore.
 

@@ -2,7 +2,8 @@
 // share-sheet support is applied here instead of being hand-edited each time.
 // It adds "Master Baiter" to Android's share sheet for text/links and hands the shared text to the webview
 // through window.MasterBaiterShare.consume() (read in src/lib/platform.ts).
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { homedir } from "node:os"
 import { join } from "node:path"
 
 const root = join(import.meta.dirname, "..", "src-tauri", "gen", "android", "app", "src", "main")
@@ -12,6 +13,14 @@ const manifestPath = join(root, "AndroidManifest.xml")
 const activityPath = join(root, "java", ...pkg.split("."), "MainActivity.kt")
 
 if (!existsSync(manifestPath)) throw new Error("Run `yarn tauri android init` first.")
+
+// ── Signing: the same key on every release ────
+// A debug build is signed with ~/.android/debug.keystore, which a fresh CI machine invents anew each run. Android only
+// installs an update over an app signed with the same key, so the in-app updater needs one fixed key. This one is
+// the standard debug-key shape (password "android") and is committed on purpose: it only has to stay the same.
+const keyDir = join(homedir(), ".android")
+mkdirSync(keyDir, { recursive: true })
+copyFileSync(join(import.meta.dirname, "android-debug.keystore"), join(keyDir, "debug.keystore"))
 
 // ── Manifest: receive shared text ────
 let manifest = readFileSync(manifestPath, "utf8")
@@ -33,6 +42,22 @@ if (!manifest.includes("android.app.shortcuts")) {
   )
 }
 if (!manifest.includes("launchMode")) manifest = manifest.replace("<activity", '<activity android:launchMode="singleTask"')
+// ── Manifest: let the app install its own updates ────
+// A FileProvider subclass of our own (the template already has one, and two with the same name would clash)
+if (!manifest.includes("REQUEST_INSTALL_PACKAGES")) {
+  manifest = manifest.replace("<application", '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <application')
+  manifest = manifest.replace(
+    "</application>",
+    `    <provider
+            android:name="${pkg}.UpdateFileProvider"
+            android:authorities="\${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/mb_update_paths" />
+        </provider>
+    </application>`,
+  )
+}
 writeFileSync(manifestPath, manifest)
 
 // ── App icon ────
@@ -47,6 +72,23 @@ for (const f of ["drawable/ic_launcher_background.xml", "drawable-v24/ic_launche
 
 // ── Launcher shortcut: "Beat clipboard" ────
 mkdirSync(join(res, "xml"), { recursive: true })
+writeFileSync(
+  join(res, "xml", "mb_update_paths.xml"),
+  `<?xml version="1.0" encoding="utf-8"?>
+<paths>
+  <cache-path name="updates" path="updates/" />
+</paths>
+`,
+)
+writeFileSync(
+  join(root, "java", ...pkg.split("."), "UpdateFileProvider.kt"),
+  `package ${pkg}
+
+import androidx.core.content.FileProvider
+
+class UpdateFileProvider : FileProvider()
+`,
+)
 mkdirSync(join(res, "values"), { recursive: true })
 writeFileSync(
   join(res, "xml", "shortcuts.xml"),
@@ -82,7 +124,13 @@ writeFileSync(
   `package ${pkg}
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
@@ -101,6 +149,52 @@ class MainActivity : TauriActivity() {
       return text
     }
 
+    // Downloads the new APK (GitHub release link) and hands it to Android's installer. Progress goes back to the page
+    // as 'mb-update' events: downloading (percent), installing, permission (needs "install unknown apps"), error.
+    @JavascriptInterface
+    fun installApk(url: String) {
+      if (!packageManager.canRequestPackageInstalls()) {
+        startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + packageName)))
+        notifyUpdate("permission", 0, "")
+        return
+      }
+      Thread {
+        try {
+          val dir = File(cacheDir, "updates")
+          dir.mkdirs()
+          val file = File(dir, "master-baiter.apk")
+          val conn = URL(url).openConnection() as HttpURLConnection
+          conn.connectTimeout = 15000
+          conn.readTimeout = 30000
+          conn.instanceFollowRedirects = true
+          val total = conn.contentLengthLong
+          var done = 0L
+          var last = -1
+          conn.inputStream.use { input ->
+            file.outputStream().use { out ->
+              val buf = ByteArray(64 * 1024)
+              while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                out.write(buf, 0, n)
+                done += n
+                val pct = if (total > 0) (done * 100 / total).toInt() else 0
+                if (pct != last) { last = pct; notifyUpdate("downloading", pct, "") }
+              }
+            }
+          }
+          notifyUpdate("installing", 100, "")
+          val uri = FileProvider.getUriForFile(this@MainActivity, packageName + ".updates", file)
+          val install = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+          startActivity(install)
+        } catch (e: Exception) {
+          notifyUpdate("error", 0, e.message ?: "Download failed")
+        }
+      }.start()
+    }
+
     // True once after the launcher shortcut "Beat clipboard" was used
     @JavascriptInterface
     fun wantsClipboard(): Boolean {
@@ -108,6 +202,11 @@ class MainActivity : TauriActivity() {
       wantsClipboard = false
       return wanted
     }
+  }
+
+  private fun notifyUpdate(state: String, percent: Int, message: String) {
+    val detail = "{state:'" + state + "',percent:" + percent + ",message:" + org.json.JSONObject.quote(message) + "}"
+    runOnUiThread { webView?.evaluateJavascript("window.dispatchEvent(new CustomEvent('mb-update',{detail:" + detail + "}))", null) }
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
