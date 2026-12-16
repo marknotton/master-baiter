@@ -5,7 +5,7 @@
   "description": "Skip the clickbait. Get only the answer the headline was teasing.",
   "action": { "default_popup": "popup.html", "default_title": "Beat this page" },
   "background": { "service_worker": "background.js", "type": "module" },
-  "permissions": ["activeTab", "storage", "contextMenus", "clipboardRead"],
+  "permissions": ["activeTab", "storage", "contextMenus", "clipboardRead", "cookies", "scripting"],
   "host_permissions": ["<all_urls>"],
   "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" }
 }

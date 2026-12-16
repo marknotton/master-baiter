@@ -18,15 +18,82 @@ const KEY = "master-baiter:settings"
 // ── Fetching ────
 // Tauri's HTTP plugin runs in Rust (no CORS, real final URL). The extension has host permissions,
 // so plain fetch works. A normal web page can't read other sites, so the search fallback does the work.
+// Logins: the extension sends Chrome's own cookies to Reddit/YouTube; the app sends a saved Reddit cookie.
+const auth = { redditCookie: "", browserLogin: true }
+export const setAuth = (a: Partial<typeof auth>) => Object.assign(auth, a)
+
+const hostMatches = (url: string, re: RegExp) => {
+  try {
+    return re.test(new URL(url).hostname)
+  } catch {
+    return false
+  }
+}
+const REDDIT = /(^|\.)reddit\.com$/
+const YOUTUBE = /(^|\.)youtube\.com$/
+
 export const fetcher: Fetcher = async (url, headers) => {
-  const res = isDesktop
-    ? await (await import("@tauri-apps/plugin-http")).fetch(url, { headers, connectTimeout: 8000 })
-    : await fetch(url, { headers, redirect: "follow" })
+  let res: Response
+  if (isDesktop) {
+    const h = { ...headers }
+    if (auth.redditCookie && hostMatches(url, REDDIT)) h.Cookie = auth.redditCookie
+    // Skips the EU cookie-consent page that would otherwise replace the video page
+    if (hostMatches(url, YOUTUBE)) h.Cookie = "CONSENT=YES+cb; SOCS=CAI"
+    res = await (await import("@tauri-apps/plugin-http")).fetch(url, { headers: h, connectTimeout: 8000 })
+  } else {
+    const withLogin = isExtension && auth.browserLogin && (hostMatches(url, REDDIT) || hostMatches(url, YOUTUBE))
+    res = await fetch(url, { headers, redirect: "follow", credentials: withLogin ? "include" : "same-origin" })
+  }
   return {
     url: res.url || url,
     status: res.status,
     text: await res.text(),
     contentType: res.headers.get("content-type") ?? "",
+  }
+}
+
+/** Extension: Reddit's cookies from Chrome as one Cookie header, to paste into the phone app */
+export async function exportRedditLogin(): Promise<string> {
+  if (!isExtension) return ""
+  const all = await chrome.cookies.getAll({ domain: "reddit.com" })
+  return all.map((c) => `${c.name}=${c.value}`).join("; ")
+}
+
+/** Extension: if the open tab is this YouTube video, read its transcript panel (opens it if needed) */
+export async function tabTranscript(videoId: string): Promise<string | null> {
+  if (!isExtension) return null
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
+  if (!tab?.id || !tab.url?.includes(videoId)) return null
+  try {
+    const [out] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: async () => {
+        const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+        const read = () =>
+          Array.from(
+            document.querySelectorAll("ytd-transcript-segment-renderer .segment-text, ytd-transcript-segment-renderer yt-formatted-string"),
+          )
+            .map((e) => e.textContent?.trim() ?? "")
+            .filter(Boolean)
+            .join(" ")
+        let text = read()
+        if (text) return text
+        ;(document.querySelector("#description-inline-expander #expand, tp-yt-paper-button#expand") as HTMLElement | null)?.click()
+        await sleep(300)
+        const btn = Array.from(document.querySelectorAll("button")).find((b) =>
+          /show transcript/i.test(b.getAttribute("aria-label") ?? b.textContent ?? ""),
+        )
+        btn?.click()
+        for (let i = 0; i < 20 && !text; i++) {
+          await sleep(300)
+          text = read()
+        }
+        return text
+      },
+    })
+    return (out?.result as string) || null
+  } catch {
+    return null
   }
 }
 

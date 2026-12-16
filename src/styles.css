@@ -146,6 +146,8 @@ a { color: var(--accent-ink); }
 .answer--hero .answer__heading { font-size: 13px; }
 .answer--hero .answer__status { font-size: 20px; }
 .answer__detail { display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.55; color: var(--text-2); }
+.answer__comments { display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.5; padding: 8px 10px; background: var(--surface-2); border-radius: var(--radius); }
+.answer__label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-3); }
 .link-btn { align-self: flex-start; background: none; border: 0; padding: 2px 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--accent-ink); cursor: pointer; }
 .link-btn:disabled { color: var(--text-3); cursor: default; }
 .saved { color: var(--accent-ink); font-weight: 600; }

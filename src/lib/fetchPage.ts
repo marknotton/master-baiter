@@ -10,7 +10,7 @@ import type { Fetched, Fetcher } from "./types"
 //   3 AMP / print versions       7 the page's own description (og:description, JSON-LD): a thin but honest answer
 // Only if all of that fails do we ask the AI to search, and it must not guess.
 
-export type Page = Article & { via: "page" | "amp" | "feed" | "archive" | "reader" | "reddit" | "meta" }
+export type Page = Article & { video?: boolean; via: "youtube" | "page" | "amp" | "feed" | "archive" | "reader" | "reddit" | "meta" }
 
 const GOOD = 350 // fewer characters than this isn't an article
 const META_MIN = 60 // a description shorter than this isn't worth answering from
@@ -28,7 +28,7 @@ const STEP_MS = 9000
 
 const short = (u: string) => (u.length > 70 ? `${u.slice(0, 67)}…` : u)
 
-async function get(fetcher: Fetcher, url: string, log: Log, extra?: Record<string, string>): Promise<Fetched | null> {
+export async function get(fetcher: Fetcher, url: string, log: Log, extra?: Record<string, string>): Promise<Fetched | null> {
   const t0 = Date.now()
   try {
     const res = await withTimeout(fetcher(url, { ...BROWSER, ...extra }), STEP_MS, "The request")

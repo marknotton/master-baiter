@@ -1,5 +1,6 @@
 import { clip } from "./extract"
-import { DETAIL_PROMPT, SEARCH_PROMPT, SYSTEM_PROMPT } from "./prompt"
+import { CONSENSUS_PROMPT, DETAIL_PROMPT, SEARCH_PROMPT, SYSTEM_PROMPT } from "./prompt"
+import type { Comment } from "./reddit"
 import type { AppSettings } from "./types"
 
 export type OnUsage = (u: { input: number; output: number }) => void
@@ -29,7 +30,7 @@ async function post(settings: AppSettings, path: string, body: unknown, ms = 300
   return json
 }
 
-export type Item = { title: string; text: string }
+export type Item = { title: string; text: string; video?: boolean; max?: number }
 
 // ── One request for many articles ────
 // The instructions are sent once instead of once per link, and only title + trimmed body go over the wire.
@@ -40,7 +41,7 @@ export async function askBatch(
   log: (l: string) => void = noop,
   onUsage: OnUsage = noop,
 ): Promise<string[]> {
-  const user = items.map((it, i) => `#${i + 1} ${it.title}\n${clip(it.text, maxChars)}`).join("\n\n")
+  const user = items.map((it, i) => `#${i + 1}${it.video ? " [video]" : ""} ${it.title}\n${clip(it.text, it.max ?? maxChars)}`).join("\n\n")
   log(
     `Asking ${settings.model} about ${items.length} link${items.length === 1 ? "" : "s"} (${user.length.toLocaleString()} chars sent, up to ${maxChars.toLocaleString()} per link)`,
   )
@@ -142,6 +143,29 @@ export async function askDetail(
     max_completion_tokens: 450,
     messages: [
       { role: "system", content: DETAIL_PROMPT },
+      { role: "user", content: user },
+    ],
+  })
+  const u = json.usage
+  if (u) onUsage({ input: u.prompt_tokens ?? 0, output: u.completion_tokens ?? 0 })
+  log(`OpenAI replied${u ? ` (${u.prompt_tokens} tokens in, ${u.completion_tokens} out)` : ""}`)
+  return String(json.choices?.[0]?.message?.content ?? "").trim()
+}
+
+// ── On demand: what the Reddit comments agree on ────
+export async function askConsensus(
+  settings: AppSettings,
+  data: { title: string; comments: Comment[] },
+  log: (l: string) => void = noop,
+  onUsage: OnUsage = noop,
+): Promise<string> {
+  const user = `Post: ${data.title}\n\n${data.comments.map((c, i) => `${i + 1}. (${c.score}) ${c.text}`).join("\n")}`
+  log(`Asking ${settings.model} to summarise ${data.comments.length} comments (${user.length.toLocaleString()} chars sent)`)
+  const json = await post(settings, "chat/completions", {
+    model: settings.model,
+    max_completion_tokens: 220,
+    messages: [
+      { role: "system", content: CONSENSUS_PROMPT },
       { role: "user", content: user },
     ],
   })

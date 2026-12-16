@@ -1,5 +1,6 @@
 import { clip } from "./extract"
 import { fetchArticle, type Page } from "./fetchPage"
+import { VIDEO_BUDGET, fetchYouTube, youtubeId } from "./youtube"
 import { withTimeout } from "./timeout"
 import { askBatch, askWithSearch } from "./openai"
 import { extractUrl, resolveUrl, type Resolved } from "./resolve"
@@ -8,7 +9,19 @@ import type { AppSettings, Fetcher, Usage } from "./types"
 export type Job = { id: string; original: string }
 
 export type Outcome =
-  | { id: string; ok: true; title: string; answer: string; source: string; via: string; text?: string; usage?: Usage; icon?: string }
+  | {
+      id: string
+      ok: true
+      title: string
+      answer: string
+      source: string
+      via: string
+      text?: string
+      usage?: Usage
+      icon?: string
+      reddit?: string
+      video?: boolean
+    }
   | { id: string; ok: false; error: string }
 
 type Hooks = {
@@ -19,6 +32,8 @@ type Hooks = {
   onLog?: (id: string, line: string) => void
   /** Called as soon as each link has its answer, so the UI can fill in while others are still running */
   onResult: (o: Outcome) => void
+  /** Extension only: read the transcript panel of the open YouTube tab */
+  tabTranscript?: (id: string) => Promise<string | null>
 }
 
 const FIRST_PASS_CHARS = 2800 // about 700 tokens: titles of this kind are answered near the top
@@ -60,7 +75,7 @@ export function statusFromLog(line: string): string | null {
 const roundUsage = (u?: Usage): Usage | undefined =>
   u ? { ...u, input: Math.round(u.input), output: Math.round(u.output), calls: Math.max(1, Math.round(u.calls)) } : undefined
 
-type Got = { job: Job; source: string; page: Page | null }
+type Got = { job: Job; source: string; page: Page | null; reddit?: string }
 
 // ── Link(s) in, answer(s) out ────
 // 1 follow each link and read it in code (in parallel), 2 send all the text in ONE AI request,
@@ -104,18 +119,24 @@ export async function beatMany(jobs: Job[], hooks: Hooks): Promise<void> {
       }
       const page: Page | null = resolved.text
         ? { title: resolved.title ?? "", text: resolved.text, via: "reddit" }
-        : await withTimeout(
-            fetchArticle(resolved.url, fetcher, {
-              readerFallback: settings.readerFallback,
-              onStep: (s) => onStep(job.id, s),
-              log,
-              deadline: Date.now() + JOB_MS,
-            }),
-            HARD_MS,
-            "Reading the page",
-          )
+        : youtubeId(resolved.url)
+          ? await withTimeout(
+              fetchYouTube(youtubeId(resolved.url)!, fetcher, log, { tabTranscript: hooks.tabTranscript }),
+              HARD_MS,
+              "Reading the video page",
+            )
+          : await withTimeout(
+              fetchArticle(resolved.url, fetcher, {
+                readerFallback: settings.readerFallback,
+                onStep: (s) => onStep(job.id, s),
+                log,
+                deadline: Date.now() + JOB_MS,
+              }),
+              HARD_MS,
+              "Reading the page",
+            )
       if (page) log(`Using ${page.via} text (${page.text.length.toLocaleString()} chars), title: ${page.title || "none"}`)
-      got.push({ job, source: resolved.url, page })
+      got.push({ job, source: resolved.url, page, reddit: resolved.reddit })
     } catch (e) {
       const error = e instanceof Error ? e.message : String(e)
       onResult({ id: job.id, ok: false, error })
@@ -137,6 +158,8 @@ export async function beatMany(jobs: Job[], hooks: Hooks): Promise<void> {
       text: g.page ? clip(g.page.text, 3500) : undefined,
       usage: roundUsage(usage.get(g.job.id)),
       icon: g.page?.icon,
+      reddit: g.reddit,
+      video: g.page?.video,
     })
   }
 
@@ -148,7 +171,12 @@ export async function beatMany(jobs: Job[], hooks: Hooks): Promise<void> {
       const blog = (l: string) => chunk.forEach((g) => onLog(g.job.id, l))
       const answers = await askBatch(
         settings,
-        chunk.map((g) => ({ title: g.page!.title, text: g.page!.text })),
+        chunk.map((g) => ({
+          title: g.page!.title,
+          text: g.page!.text,
+          video: g.page!.video,
+          max: g.page!.video ? VIDEO_BUDGET : undefined,
+        })),
         FIRST_PASS_CHARS,
         blog,
         (u) =>
@@ -162,7 +190,7 @@ export async function beatMany(jobs: Job[], hooks: Hooks): Promise<void> {
 
       if (retry.length) {
         // Only re-ask items that were actually cut short; the rest genuinely don't say
-        const longer = retry.filter((n) => chunk[n].page!.text.length > FIRST_PASS_CHARS)
+        const longer = retry.filter((n) => !chunk[n].page!.video && chunk[n].page!.text.length > FIRST_PASS_CHARS)
         const second = longer.length
           ? await askBatch(
               settings,

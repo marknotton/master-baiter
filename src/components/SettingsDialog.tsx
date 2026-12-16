@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { CloseIcon } from "../icons"
-import { DOWNLOAD_URL, REPO_URL, isExtension } from "../lib/platform"
+import { DOWNLOAD_URL, REPO_URL, exportRedditLogin, fetcher, isDesktop, isExtension, openExternal } from "../lib/platform"
+import { checkRedditLogin } from "../lib/reddit"
 import type { AppSettings, ThemeChoice } from "../lib/types"
 
 type Props = {
@@ -13,6 +14,27 @@ export function SettingsDialog({ settings, update, onClose }: Props) {
   // The key is typed into a draft and only stored when Save is pressed, so it's clear when it has taken effect
   const [key, setKey] = useState(settings.apiKey)
   const saved = !!settings.apiKey && key.trim() === settings.apiKey
+  const [cookie, setCookie] = useState(settings.redditCookie)
+  const cookieSaved = !!settings.redditCookie && cookie.trim() === settings.redditCookie
+  const [loginNote, setLoginNote] = useState("")
+  const [busy, setBusy] = useState(false)
+
+  const check = async () => {
+    setBusy(true)
+    setLoginNote("Checking…")
+    setLoginNote(await checkRedditLogin(fetcher))
+    setBusy(false)
+  }
+  const copyForPhone = async () => {
+    const header = await exportRedditLogin()
+    if (!header) return setLoginNote("No Reddit login found in Chrome. Sign in to Reddit first.")
+    try {
+      await navigator.clipboard.writeText(header)
+      setLoginNote("✓ Copied. Paste it into the Reddit login box in the phone app. Treat it like a password.")
+    } catch {
+      setLoginNote("Couldn't copy to the clipboard.")
+    }
+  }
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -97,6 +119,81 @@ export function SettingsDialog({ settings, update, onClose }: Props) {
             </span>
           </label>
         )}
+
+        <section className="field">
+          <span>Reddit and YouTube login</span>
+          {isExtension && (
+            <>
+              <label className="field--check row">
+                <input
+                  type="checkbox"
+                  checked={settings.useBrowserLogin}
+                  onChange={(e) => update((s) => ({ ...s, useBrowserLogin: e.target.checked }))}
+                />
+                <span>Use my Chrome login for Reddit and YouTube</span>
+              </label>
+              <div className="row wrap">
+                <button className="btn btn--sm btn--secondary" onClick={check} disabled={busy}>
+                  Check Reddit login
+                </button>
+                <button className="btn btn--sm btn--secondary" onClick={() => openExternal("https://www.reddit.com/login")}>
+                  Sign in to Reddit
+                </button>
+                <button className="btn btn--sm btn--secondary" onClick={copyForPhone}>
+                  Copy login for my phone
+                </button>
+              </div>
+              <small className="text-3">
+                This uses the accounts you're already signed in to in Chrome. To sign out, untick the box, or sign out of Reddit in Chrome
+                itself.
+              </small>
+            </>
+          )}
+          {isDesktop && (
+            <>
+              <div className="row">
+                <input
+                  className="grow"
+                  type="password"
+                  autoComplete="off"
+                  placeholder="Paste the Reddit login from the extension"
+                  value={cookie}
+                  onChange={(e) => setCookie(e.target.value)}
+                />
+                <button
+                  className="btn btn--primary"
+                  disabled={cookieSaved || !cookie.trim()}
+                  onClick={() => update((s) => ({ ...s, redditCookie: cookie.trim() }))}
+                >
+                  Save
+                </button>
+              </div>
+              <div className="row wrap">
+                <button className="btn btn--sm btn--secondary" onClick={check} disabled={busy}>
+                  Check Reddit login
+                </button>
+                <button
+                  className="btn btn--sm btn--secondary"
+                  disabled={!settings.redditCookie && !cookie}
+                  onClick={() => {
+                    setCookie("")
+                    update((s) => ({ ...s, redditCookie: "" }))
+                    setLoginNote("Reddit login removed from this device.")
+                  }}
+                >
+                  Sign out (remove saved login)
+                </button>
+              </div>
+              <small className={cookieSaved ? "saved" : "text-3"}>
+                {cookieSaved
+                  ? "✓ Saved on this device"
+                  : "Get it from the Chrome extension: Settings > Copy login for my phone. Logins expire, so you may need to refresh it."}
+              </small>
+            </>
+          )}
+          {loginNote && <small aria-live="polite">{loginNote}</small>}
+          <small className="text-3">YouTube needs no login to read a video's title, description and chapters.</small>
+        </section>
 
         <p className="text-3">
           Master Baiter v{__APP_VERSION__} ·{" "}

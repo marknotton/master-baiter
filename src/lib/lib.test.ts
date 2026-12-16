@@ -174,3 +174,43 @@ describe("round 4 fixes", () => {
     expect(splitAnswer("Short one. Then more.")).toEqual({ head: "Short one.", rest: "Then more." })
   })
 })
+
+// ── YouTube and Reddit helpers ────
+import { chaptersFrom, playerResponse, sampleTranscript, youtubeId } from "./youtube"
+
+describe("youtubeId", () => {
+  it("reads every common URL shape", () => {
+    const id = "dQw4w9WgXcQ"
+    for (const u of [
+      `https://www.youtube.com/watch?v=${id}`,
+      `https://youtu.be/${id}?t=5`,
+      `https://m.youtube.com/watch?v=${id}&list=x`,
+      `https://www.youtube.com/shorts/${id}`,
+      `https://www.youtube.com/embed/${id}`,
+      `https://www.youtube.com/live/${id}`,
+      `https://music.youtube.com/watch?v=${id}`,
+    ])
+      expect(youtubeId(u)).toBe(id)
+    expect(youtubeId("https://example.com/watch?v=dQw4w9WgXcQ")).toBeNull()
+  })
+})
+
+describe("playerResponse", () => {
+  it("parses braces inside strings", () => {
+    const html = `<script>var ytInitialPlayerResponse = {"a":"}{","videoDetails":{"title":"T"}};var x=1</script>`
+    expect(playerResponse(html)?.videoDetails?.title).toBe("T")
+  })
+})
+
+describe("sampleTranscript", () => {
+  it("keeps short text and samples long text", () => {
+    expect(sampleTranscript("short", 100)).toBe("short")
+    expect(sampleTranscript("a".repeat(5000), 600).length).toBeLessThanOrEqual(700)
+  })
+})
+
+describe("chaptersFrom", () => {
+  it("finds timestamped lines", () => {
+    expect(chaptersFrom("0:00 Intro\n1:30 Main bit\nnot a chapter")).toContain("Intro")
+  })
+})

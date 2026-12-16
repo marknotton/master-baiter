@@ -21,6 +21,11 @@ export type Entry = {
   usage?: Usage
   /** The site's own icon, found on its page (the card falls back to a lookup service, then a letter) */
   icon?: string
+  /** The Reddit post this came from, so comments can be summarised on request */
+  reddit?: string
+  /** AI summary of the top Reddit comments (only fetched when asked) */
+  comments?: string
+  video?: boolean
   status: EntryStatus
   step?: string
   error?: string

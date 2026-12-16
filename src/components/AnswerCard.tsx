@@ -37,9 +37,23 @@ type Props = {
   onRetry: () => void
   /** Fetches a paragraph or two of extra detail (only when asked) */
   onExpand: () => Promise<void>
+  /** Reddit only: fetch and summarise the top comments (on request, so tokens are only spent when wanted) */
+  onComments: () => Promise<void>
 }
 
-export function AnswerCard({ entry, model, hero, onDelete, onRetry, onExpand }: Props) {
+export function AnswerCard({ entry, model, hero, onDelete, onRetry, onExpand, onComments }: Props) {
+  const [loadingComments, setLoadingComments] = useState(false)
+  const [commentsError, setCommentsError] = useState("")
+  const loadComments = async () => {
+    setCommentsError("")
+    setLoadingComments(true)
+    try {
+      await onComments()
+    } catch (e) {
+      setCommentsError(e instanceof Error ? e.message : "Couldn't get the comments. Try again.")
+    }
+    setLoadingComments(false)
+  }
   const [copied, setCopied] = useState("")
   const [open, setOpen] = useState(false)
   const [debug, setDebug] = useState(false)
@@ -104,9 +118,21 @@ export function AnswerCard({ entry, model, hero, onDelete, onRetry, onExpand }: 
               </div>
             )}
             {moreError && <p className="answer__problem">{moreError}</p>}
+            {entry.comments && (
+              <div className="answer__comments">
+                <p className="answer__label">What Reddit thinks</p>
+                <Prose text={entry.comments} />
+              </div>
+            )}
+            {commentsError && <p className="answer__problem">{commentsError}</p>}
             <button className="link-btn" onClick={toggleMore} disabled={loading}>
               {loading ? "Loading…" : open ? "Show less" : "Show more"}
             </button>
+            {entry.reddit && !entry.comments && (
+              <button className="link-btn" onClick={loadComments} disabled={loadingComments}>
+                {loadingComments ? "Reading the comments…" : "Summarise the Reddit comments"}
+              </button>
+            )}
             <p className="answer__heading">
               <Favicon host={hostOf(target)} icon={entry.icon} /> <span>{entry.title}</span>
             </p>
@@ -159,6 +185,7 @@ export function AnswerCard({ entry, model, hero, onDelete, onRetry, onExpand }: 
           label="Card options"
           items={[
             { label: "Try again", onSelect: onRetry, hidden: entry.status === "pending" },
+            { label: "Summarise comments again", onSelect: loadComments, hidden: !entry.comments },
             {
               label: copied === "answer" ? "Copied" : "Copy answer",
               onSelect: () => copy("answer", entry.answer ?? ""),

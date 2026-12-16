@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { beatMany, type Job, type Outcome } from "../lib/baiter"
 import { fetchArticle } from "../lib/fetchPage"
-import { askDetail } from "../lib/openai"
+import { askConsensus, askDetail } from "../lib/openai"
 import { loadHistory, newId, saveHistory, type Entry } from "../lib/history"
-import { fetcher, runtimeLabel } from "../lib/platform"
+import { fetcher, runtimeLabel, tabTranscript } from "../lib/platform"
+import { fetchComments } from "../lib/reddit"
 import type { AppSettings } from "../lib/types"
 import { normaliseUrl, parseUrls } from "../lib/urls"
 
@@ -66,6 +67,9 @@ export function useBaiter(settings: AppSettings, ready: boolean) {
           text: o.text,
           usage: o.usage,
           icon: o.icon,
+          reddit: o.reddit,
+          video: o.video,
+          comments: undefined,
           detail: undefined,
           step: undefined,
           error: undefined,
@@ -81,6 +85,7 @@ export function useBaiter(settings: AppSettings, ready: boolean) {
         await beatMany(jobs, {
           settings: settingsRef.current,
           fetcher,
+          tabTranscript,
           onStep: (id, step) => running.current.has(id) && patch(id, { step }),
           onLog: log,
           onResult,
@@ -183,5 +188,34 @@ export function useBaiter(settings: AppSettings, ready: boolean) {
     [log, patch],
   )
 
-  return { entries, submit, remove, clear, retry, expand }
+  // ── "Summarise comments": Reddit comments, fetched and summarised only when asked ────
+  const comments = useCallback(
+    async (e: Entry) => {
+      if (!e.reddit) throw new Error("This link didn't come from a Reddit post.")
+      const note = (l: string) => log(e.id, l)
+      const data = await fetchComments(e.reddit, fetcher, note)
+      if (!data) throw new Error("Couldn't read the comments. Reddit may be blocking this device: check the Reddit login in Settings.")
+      let spent = { input: 0, output: 0 }
+      const text = await askConsensus(
+        settingsRef.current,
+        { title: data.title || e.title || "", comments: data.comments },
+        note,
+        (u) => (spent = u),
+      )
+      if (!text) throw new Error("The AI sent back nothing. Try again.")
+      const prev = entriesRef.current.find((x) => x.id === e.id)?.usage
+      patch(e.id, {
+        comments: text,
+        usage: {
+          model: settingsRef.current.model,
+          input: (prev?.input ?? 0) + spent.input,
+          output: (prev?.output ?? 0) + spent.output,
+          calls: (prev?.calls ?? 0) + 1,
+        },
+      })
+    },
+    [log, patch],
+  )
+
+  return { entries, submit, remove, clear, retry, expand, comments }
 }

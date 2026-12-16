@@ -5,6 +5,8 @@ export type Resolved = {
   /** Set when the content is already known (e.g. a Reddit self post) */
   title?: string
   text?: string
+  /** The Reddit post this link came from, if any (used to fetch comments on request) */
+  reddit?: string
 }
 
 const URL_RE = /https?:\/\/[^\s<>"')\]]+/i
@@ -23,6 +25,9 @@ function unwrapGoogle(u: URL): string | null {
   return u.searchParams.get("q") ?? u.searchParams.get("url")
 }
 
+// ── Reddit ────
+// Logged-out .json is blocked now, so: try .json (works with a login), then read the post's HTML page.
+// Either way we remember the post's own address so "Summarise comments" can use it later.
 async function resolveReddit(url: string, fetcher: Fetcher): Promise<Resolved> {
   // Short share links (/s/xxxx, redd.it/xxxx) redirect to the full post
   let postUrl = url
@@ -31,28 +36,49 @@ async function resolveReddit(url: string, fetcher: Fetcher): Promise<Resolved> {
     postUrl = res.url
   }
   const u = new URL(postUrl)
-  const json = `https://www.reddit.com${u.pathname.replace(/\/$/, "")}.json?raw_json=1`
-  const res = await fetcher(json, { Accept: "application/json" })
-  if (res.status >= 400) return { url: postUrl }
+  if (!/\/comments\//.test(u.pathname)) return { url: postUrl }
+  const clean = `https://www.reddit.com${u.pathname.replace(/\/$/, "")}`
 
+  let post: { title?: string; selftext?: string; dest?: string; isSelf?: boolean } | null = null
   try {
-    const post = JSON.parse(res.text)?.[0]?.data?.children?.[0]?.data
-    if (!post) return { url: postUrl }
-    const dest: string | undefined = post.url_overridden_by_dest
-    if (dest && !post.is_self && !isReddit(host(dest))) return { url: dest }
-    return {
-      url: postUrl,
-      title: post.title,
-      text: [post.title, post.selftext].filter(Boolean).join("\n"),
+    const res = await fetcher(`${clean}.json?raw_json=1`, { Accept: "application/json" })
+    if (res.status < 400) {
+      const d = JSON.parse(res.text)?.[0]?.data?.children?.[0]?.data
+      if (d) post = { title: d.title, selftext: d.selftext, dest: d.url_overridden_by_dest, isSelf: d.is_self }
     }
   } catch {
-    return { url: postUrl }
+    // Blocked or not JSON: try the page itself
   }
+  if (!post) {
+    try {
+      const res = await fetcher(clean, { Accept: "text/html" })
+      if (res.status < 400) {
+        const doc = new DOMParser().parseFromString(res.text, "text/html")
+        const el = doc.querySelector("shreddit-post")
+        if (el) {
+          post = {
+            title: el.getAttribute("post-title") ?? undefined,
+            selftext: doc.querySelector('shreddit-post [slot="text-body"]')?.textContent?.trim(),
+            dest: el.getAttribute("content-href") ?? undefined,
+            isSelf: el.getAttribute("post-type") === "text",
+          }
+        }
+      }
+    } catch {
+      // Nothing more to try here
+    }
+  }
+  if (!post) return { url: postUrl, reddit: clean }
+
+  const dest = post.dest
+  if (dest && !post.isSelf && /^https?:/.test(dest) && !isReddit(host(dest))) return { url: dest, reddit: clean }
+  return { url: clean, reddit: clean, title: post.title, text: [post.title, post.selftext].filter(Boolean).join("\n") }
 }
 
 export async function resolveUrl(input: string, fetcher: Fetcher): Promise<Resolved> {
   let url = extractUrl(input)
   if (!url) throw new Error("No link found")
+  let reddit: string | undefined
 
   for (let hop = 0; hop < 6; hop++) {
     const u = new URL(url)
@@ -66,7 +92,8 @@ export async function resolveUrl(input: string, fetcher: Fetcher): Promise<Resol
 
     if (isReddit(h)) {
       const r = await resolveReddit(url, fetcher)
-      if (r.text || r.url === url) return r
+      reddit = r.reddit ?? reddit
+      if (r.text || r.url === url) return { ...r, reddit }
       url = r.url
       continue
     }
@@ -88,12 +115,12 @@ export async function resolveUrl(input: string, fetcher: Fetcher): Promise<Resol
         .map((a) => a.getAttribute("href")!)
         .find((href) => !isGoogleRedirector(host(href)))
       const next = [refresh, canonical, anchor].find((c) => c && !isGoogleRedirector(host(c)))
-      if (!next) return { url }
+      if (!next) return { url, reddit }
       url = next
       continue
     }
 
-    return { url }
+    return { url, reddit }
   }
-  return { url }
+  return { url, reddit }
 }

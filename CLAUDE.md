@@ -14,6 +14,11 @@ Give it a link, get only the answer the clickbait headline was teasing. Ships as
 ## How the answer works (keep it lean on tokens)
 `src/lib/baiter.ts` `beatMany`: for each link, `resolve.ts` (Google redirects, Reddit link/share URLs) then `fetchPage.ts` reads it IN CODE with this ladder: page -> AMP/print version -> real RSS/Atom feed (shells and non-feeds are rejected) -> r.jina.ai reader (setting `readerFallback`, started in parallel right after the page fails) -> Wayback (true last resort) -> page description (og:description / JSON-LD) -> AI search (must reply UNREADABLE rather than guess; refusals become failed cards). `extract.ts` does the reader-style extraction (JSON-LD, Mozilla Readability, paragraph scrape). Only title + first ~2800 chars go to the model, all links in ONE request (`openai.ts` `askBatch`, tiny prompt in `prompt.ts`, replies `N: answer`). Unanswered items are re-asked once with more text. AI web search is used only when a page couldn't be read at all. History (`history.ts`, localStorage, max 200) is shown as cards; pending cards resume on next launch; an already-answered link is reused, not re-asked.
 
+## YouTube and Reddit special cases
+- `youtube.ts`: video links (all URL shapes) skip the article ladder. Reads watch-page `ytInitialPlayerResponse` (title, description, chapters), tries captions, falls back to the open tab's transcript panel (extension only, `platform.tabTranscript`) then oEmbed. Captions usually need a PoToken, so a login does not help.
+- `reddit.ts`: comments are fetched ONLY when the user presses "Summarise the Reddit comments" on a card (saves tokens). Logged-out `.json` is blocked, so login is used: extension sends Chrome cookies (`useBrowserLogin`), the app uses a pasted Cookie header (`redditCookie`, Settings, can be removed). Tauri http needs the `unsafe-headers` feature to send `Cookie`.
+- Extension permissions now include `cookies` and `scripting`. None of this is live-tested (sandbox can't reach YouTube/Reddit).
+
 ## Android share target
 `src-tauri/gen` is generated and gitignored. After `yarn tauri android init`, run `node scripts/patch-android.mjs` to add the share intent, the long-press "Beat clipboard" launcher shortcut and the `window.MasterBaiterShare` bridge. UNTESTED on a device so far. The APK is a debug build because debug-signed APKs install without a keystore.
 

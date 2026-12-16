@@ -5,14 +5,16 @@ import { Logo } from "./icons"
 import { SettingsDialog } from "./components/SettingsDialog"
 import { useAppSettings } from "./hooks/useAppSettings"
 import { useBaiter } from "./hooks/useBaiter"
-import { currentTabUrl, initialInput, listenForInput } from "./lib/platform"
+import { currentTabUrl, initialInput, listenForInput, setAuth } from "./lib/platform"
 import { useTheme } from "./lib/theme"
 import { parseUrls } from "./lib/urls"
 
 export function App() {
   const { settings, update, loaded } = useAppSettings()
   useTheme(settings.theme)
-  const { entries, submit, remove, clear, retry, expand } = useBaiter(settings, loaded)
+  const { entries, submit, remove, clear, retry, expand, comments } = useBaiter(settings, loaded)
+  // Logins are read at fetch time, so keep them current before any request goes out
+  setAuth({ redditCookie: settings.redditCookie, browserLogin: settings.useBrowserLogin })
 
   const [input, setInput] = useState("")
   const [notice, setNotice] = useState("")
@@ -87,6 +89,7 @@ export function App() {
             onDelete={() => remove(latest.id)}
             onRetry={() => retry(latest)}
             onExpand={() => expand(latest)}
+            onComments={() => comments(latest)}
           />
         ) : (
           <div className="empty">
@@ -108,6 +111,7 @@ export function App() {
                   onDelete={() => remove(e.id)}
                   onRetry={() => retry(e)}
                   onExpand={() => expand(e)}
+                  onComments={() => comments(e)}
                 />
               ))}
             </section>
