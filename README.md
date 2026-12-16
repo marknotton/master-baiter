@@ -13,9 +13,12 @@ Both are built by one workflow: Actions > Release > Run workflow. It publishes a
 First launch: open Settings and paste your OpenAI API key. It stays on your device.
 
 ## How it works
+Paste or share one link or several (spaces, commas or new lines). Each becomes a card in your history (stored on the device, delete one or clear all).
+
 1. Follows the link: unwraps Google share/redirect links, takes Reddit link posts to their source.
-2. Reads the page, strips the junk, asks OpenAI using the rules in `src/lib/prompt.ts`.
-3. If the page can't be read, OpenAI web search opens it instead.
+2. Reads the page in code, no AI: the page, then its AMP/print version, RSS feed, the Wayback Machine, then the r.jina.ai reader (can be turned off in Settings).
+3. Sends only the title and the start of the article to OpenAI, all links in one request. Costs a few hundred tokens per link.
+4. Only if nothing could be read does OpenAI web search open the page.
 
 ## For developers
 | Command | What |

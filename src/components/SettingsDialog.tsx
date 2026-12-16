@@ -49,6 +49,21 @@ export function SettingsDialog({ settings, update, onClose }: Props) {
           <small className="text-3">Any OpenAI model that supports chat and web search.</small>
         </label>
 
+        <label className="field field--check">
+          <input
+            type="checkbox"
+            checked={settings.readerFallback}
+            onChange={(e) => update((s) => ({ ...s, readerFallback: e.target.checked }))}
+          />
+          <span>
+            Use a reader service for blocked pages
+            <small className="text-3">
+              Last resort before AI search. Sends just the link to r.jina.ai, which reads the page for free. Saves
+              tokens.
+            </small>
+          </span>
+        </label>
+
         <p className="text-3">
           Master Baiter v{__APP_VERSION__} ·{" "}
           <a href={REPO_URL} target="_blank" rel="noreferrer">

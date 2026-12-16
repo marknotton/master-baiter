@@ -1,31 +1,55 @@
+import { clip } from "./extract"
 import { SEARCH_PROMPT, SYSTEM_PROMPT } from "./prompt"
 import type { AppSettings } from "./types"
 
 async function post(settings: AppSettings, path: string, body: unknown) {
-  if (!settings.apiKey) throw new Error("Add your OpenAI API key in settings")
+  if (!settings.apiKey) throw new Error("Add your OpenAI API key in settings, then try again.")
   const res = await fetch(`https://api.openai.com/v1/${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${settings.apiKey}` },
     body: JSON.stringify(body),
   })
   const json = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(json?.error?.message ?? `OpenAI error ${res.status}`)
+  if (!res.ok) throw new Error(json?.error?.message ?? `OpenAI said no (${res.status}). Check your key and try again.`)
   return json
 }
 
-export async function askWithContent(settings: AppSettings, page: { url: string; title: string; text: string }) {
+export type Item = { title: string; text: string }
+
+// ── One request for many articles ────
+// The instructions are sent once instead of once per link, and only title + trimmed body go over the wire.
+export async function askBatch(settings: AppSettings, items: Item[], maxChars: number): Promise<string[]> {
+  const user = items.map((it, i) => `#${i + 1} ${it.title}\n${clip(it.text, maxChars)}`).join("\n\n")
   const json = await post(settings, "chat/completions", {
     model: settings.model,
+    max_completion_tokens: 100 + items.length * 120,
     messages: [
       { role: "system", content: SYSTEM_PROMPT },
-      { role: "user", content: `URL: ${page.url}\nTitle: ${page.title}\n\nContent:\n${page.text}` },
+      { role: "user", content: user },
     ],
   })
-  return String(json.choices?.[0]?.message?.content ?? "").trim()
+  return parseLines(String(json.choices?.[0]?.message?.content ?? ""), items.length)
 }
 
-/** Fallback when the page can't be fetched or is JS-only: let OpenAI browse it */
-export async function askWithSearch(settings: AppSettings, url: string) {
+export function parseLines(raw: string, count: number): string[] {
+  const out: string[] = Array(count).fill("")
+  let current = -1
+  for (const line of raw.split("\n")) {
+    const m = line.match(/^\s*#?(\d+)\s*[:.)-]\s*(.*)$/)
+    if (m && +m[1] >= 1 && +m[1] <= count) {
+      current = +m[1] - 1
+      out[current] = m[2].trim()
+    } else if (current >= 0 && line.trim()) {
+      out[current] += ` ${line.trim()}`
+    }
+  }
+  // A single item with a bare reply (no "1:") is still an answer
+  if (count === 1 && !out[0] && raw.trim()) out[0] = raw.trim()
+  return out
+}
+
+// ── Last resort: let OpenAI browse the page itself (costs more, so only when everything else failed) ────
+export async function askWithSearch(settings: AppSettings, url: string): Promise<string> {
   const json = await post(settings, "responses", {
     model: settings.model,
     instructions: SEARCH_PROMPT,
@@ -34,8 +58,7 @@ export async function askWithSearch(settings: AppSettings, url: string) {
   })
   if (typeof json.output_text === "string") return json.output_text.trim()
   const parts: string[] = []
-  for (const item of json.output ?? []) {
+  for (const item of json.output ?? [])
     for (const c of item.content ?? []) if (c.type === "output_text") parts.push(c.text)
-  }
   return parts.join("").trim()
 }

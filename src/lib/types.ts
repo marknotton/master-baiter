@@ -14,12 +14,6 @@ export type AppSettings = {
   apiKey: string
   model: string
   theme: ThemeChoice
+  /** Last-ditch page reader (r.jina.ai). Sends the link to a third party, so it can be turned off */
+  readerFallback: boolean
 }
-
-export type Result = {
-  heading: string
-  answer: string
-  sourceUrl: string
-}
-
-export type Status = "resolving" | "reading" | "asking" | "searching"

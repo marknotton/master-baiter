@@ -11,8 +11,8 @@ Give it a link, get only the answer the clickbait headline was teasing. Ships as
 - Version lives in `package.json` (tauri.conf.json points at it). Bump `src-tauri/Cargo.toml` to match.
 - Commit straight to main in the owner's workflow. Tell the human to `yarn install` after pulling a commit that adds dependencies.
 
-## How the answer works
-`src/lib/baiter.ts`: resolve link (`resolve.ts`: Google redirects, Reddit link/share URLs) -> fetch and clean page (`extract.ts`) -> OpenAI with the prompt in `prompt.ts` (`openai.ts`) -> fall back to OpenAI web search when the page can't be read.
+## How the answer works (keep it lean on tokens)
+`src/lib/baiter.ts` `beatMany`: for each link, `resolve.ts` (Google redirects, Reddit link/share URLs) then `fetchPage.ts` reads it IN CODE with this ladder: page -> AMP/print version -> RSS/Atom feed -> Wayback (`/web/2id_/`) -> r.jina.ai reader (setting `readerFallback`). `extract.ts` does the reader-style extraction (JSON-LD, Mozilla Readability, paragraph scrape). Only title + first ~2800 chars go to the model, all links in ONE request (`openai.ts` `askBatch`, tiny prompt in `prompt.ts`, replies `N: answer`). Unanswered items are re-asked once with more text. AI web search is used only when a page couldn't be read at all. History (`history.ts`, localStorage, max 200) is shown as cards; pending cards resume on next launch; an already-answered link is reused, not re-asked.
 
 ## Android share target
 `src-tauri/gen` is generated and gitignored. After `yarn tauri android init`, run `node scripts/patch-android.mjs` to add the share intent, the long-press "Beat clipboard" launcher shortcut and the `window.MasterBaiterShare` bridge. UNTESTED on a device so far. The APK is a debug build because debug-signed APKs install without a keystore.
@@ -24,4 +24,5 @@ Give it a link, get only the answer the clickbait headline was teasing. Ships as
 - localStorage can throw: always try/catch.
 - Vite base for Pages must match the repo name (`build:web`).
 - Cloud/AI containers: corepack behind a proxy needs `NODE_USE_ENV_PROXY=1 COREPACK_NPM_REGISTRY=https://registry.npmjs.org`. They can't push tags, publish releases or set secrets.
+- Release tags must be new: bump `package.json` + `src-tauri/Cargo.toml` + `extension/static/manifest.json` before running the Release workflow.
 - Vite 8 minifies with oxc: don't set `minify: "esbuild"`.

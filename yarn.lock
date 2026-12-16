@@ -41,6 +41,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@mozilla/readability@npm:^0.6.0":
+  version: 0.6.0
+  resolution: "@mozilla/readability@npm:0.6.0"
+  checksum: 10c0/05c0fdb837f6bddd307b9dbc396538cdf17ab6a0d3bec96971c2dfc079737fb7ab830a0797c5fad3d66db71cb9c305d8e05fe68d9b7eb0be951d4b802e43e588
+  languageName: node
+  linkType: hard
+
 "@oxc-project/types@npm:0.161.0, @oxc-project/types@npm:=0.161.0":
   version: 0.161.0
   resolution: "@oxc-project/types@npm:0.161.0"
@@ -957,6 +964,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "master-baiter@workspace:."
   dependencies:
+    "@mozilla/readability": "npm:^0.6.0"
     "@tauri-apps/api": "npm:^2.13.0"
     "@tauri-apps/cli": "npm:^2.13.1"
     "@tauri-apps/plugin-clipboard-manager": "npm:^2.5.0"

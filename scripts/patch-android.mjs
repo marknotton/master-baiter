@@ -2,10 +2,11 @@
 // share-sheet support is applied here instead of being hand-edited each time.
 // It adds "Master Baiter" to Android's share sheet for text/links and hands the shared text to the webview
 // through window.MasterBaiterShare.consume() (read in src/lib/platform.ts).
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
 const root = join(import.meta.dirname, "..", "src-tauri", "gen", "android", "app", "src", "main")
+const res = join(root, "res")
 const pkg = "com.marknotton.masterbaiter"
 const manifestPath = join(root, "AndroidManifest.xml")
 const activityPath = join(root, "java", ...pkg.split("."), "MainActivity.kt")
@@ -34,8 +35,17 @@ if (!manifest.includes("android.app.shortcuts")) {
 if (!manifest.includes("launchMode")) manifest = manifest.replace("<activity", '<activity android:launchMode="singleTask"')
 writeFileSync(manifestPath, manifest)
 
+// ── App icon ────
+// `tauri android init` leaves its own default launcher icons in place, so copy ours (made by `yarn tauri icon`
+// plus the adaptive foreground/background in src-tauri/icons/android) over the top.
+cpSync(join(import.meta.dirname, "..", "src-tauri", "icons", "android"), res, { recursive: true, force: true })
+
+// Default vector icons from the template would otherwise sit alongside ours
+for (const f of ["drawable/ic_launcher_background.xml", "drawable-v24/ic_launcher_foreground.xml", "drawable/ic_launcher_foreground.xml"]) {
+  rmSync(join(res, f), { force: true })
+}
+
 // ── Launcher shortcut: "Beat clipboard" ────
-const res = join(root, "res")
 mkdirSync(join(res, "xml"), { recursive: true })
 mkdirSync(join(res, "values"), { recursive: true })
 writeFileSync(

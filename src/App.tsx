@@ -2,70 +2,62 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { AnswerCard } from "./components/AnswerCard"
 import { SettingsDialog } from "./components/SettingsDialog"
 import { useAppSettings } from "./hooks/useAppSettings"
+import { useBaiter } from "./hooks/useBaiter"
 import { GearIcon, Logo, PasteIcon } from "./icons"
-import { beat } from "./lib/baiter"
-import { fetcher, initialInput, listenForInput, readClipboard } from "./lib/platform"
-import { extractUrl } from "./lib/resolve"
-import { errorMessage } from "./lib/tauri"
+import { initialInput, listenForInput, readClipboard } from "./lib/platform"
 import { useTheme } from "./lib/theme"
-import type { Result, Status } from "./lib/types"
-
-const STATUS_TEXT: Record<Status, string> = {
-  resolving: "Following the link…",
-  reading: "Reading the page…",
-  asking: "Beating the bait…",
-  searching: "That page fought back, searching instead…",
-}
+import { parseUrls } from "./lib/urls"
 
 export function App() {
   const { settings, update, loaded } = useAppSettings()
   useTheme(settings.theme)
+  const { entries, submit, remove, clear, retry } = useBaiter(settings, loaded)
 
   const [input, setInput] = useState("")
-  const [status, setStatus] = useState<Status | null>(null)
-  const [result, setResult] = useState<Result | null>(null)
-  const [error, setError] = useState("")
+  const [notice, setNotice] = useState("")
   const [showSettings, setShowSettings] = useState(false)
+  const [confirmClear, setConfirmClear] = useState(false)
   const settingsRef = useRef(settings)
   settingsRef.current = settings
 
-  const run = useCallback(async (value: string) => {
-    if (!extractUrl(value)) return
-    if (!settingsRef.current.apiKey) {
-      setShowSettings(true)
-      return setError("Add your OpenAI API key in settings, then try again.")
-    }
-    setInput(value)
-    setError("")
-    setResult(null)
-    setStatus("resolving")
-    try {
-      setResult(await beat(value, { settings: settingsRef.current, fetcher, onStatus: setStatus }))
-    } catch (e) {
-      setError(errorMessage(e))
-    } finally {
-      setStatus(null)
-    }
-  }, [])
+  const go = useCallback(
+    (value: string) => {
+      if (!parseUrls(value).length) return setNotice("I couldn't find a link in that.")
+      if (!settingsRef.current.apiKey) {
+        setShowSettings(true)
+        return setNotice("Add your OpenAI API key in settings, then try again.")
+      }
+      setNotice("")
+      setInput("")
+      submit(value)
+    },
+    [submit],
+  )
 
-  // ── Auto-run on open (shared link, clipboard, current tab) ────
+  // ── Auto-run on open (shared links, clipboard, current tab) ────
   useEffect(() => {
     if (!loaded) return
     if (!settings.apiKey) setShowSettings(true)
     let gone = false
     initialInput().then((v) => {
-      if (!gone && v) run(v)
+      if (!gone && v) go(v)
     })
-    const off = listenForInput((v) => run(v))
+    const off = listenForInput((v) => go(v))
     return () => {
       gone = true
       off()
     }
-    // Only when settings finish loading: later key edits must not re-run the link
+    // Only when settings finish loading: later key edits must not re-run a link
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, run])
+  }, [loaded, go])
 
   if (!loaded) return null
+
+  const pasteAndGo = async () => {
+    const clip = await readClipboard()
+    if (clip) go(clip)
+    else setNotice("Nothing on the clipboard to paste.")
+  }
 
   return (
     <main className="app">
@@ -79,29 +71,64 @@ export function App() {
       </header>
 
       <form
-        className="row"
+        className="compose"
         onSubmit={(e) => {
           e.preventDefault()
-          run(input)
+          go(input)
         }}
       >
-        <input className="grow" value={input} placeholder="Paste a link" onChange={(e) => setInput(e.target.value)} />
-        <button
-          type="button"
-          className="btn btn--secondary btn--icon"
-          aria-label="Paste from clipboard"
-          onClick={async () => run(await readClipboard())}
-        >
-          <PasteIcon />
-        </button>
-        <button className="btn btn--primary" disabled={!!status}>
-          Beat
-        </button>
+        <textarea
+          rows={2}
+          value={input}
+          placeholder="Paste one or more links"
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault()
+              go(input)
+            }
+          }}
+        />
+        <div className="compose__buttons">
+          <button type="button" className="btn btn--secondary" onClick={pasteAndGo}>
+            <PasteIcon /> Paste and beat
+          </button>
+          <button className="btn btn--primary">Beat</button>
+        </div>
       </form>
 
-      {status && <p className="text-2 pulse">{STATUS_TEXT[status]}</p>}
-      {error && <p className="notice notice--error">{error}</p>}
-      {result && <AnswerCard result={result} />}
+      {notice && <p className="notice notice--error">{notice}</p>}
+
+      {entries.length > 0 && (
+        <section className="history">
+          <div className="history__head">
+            <h2 className="text-3">History ({entries.length})</h2>
+            {confirmClear ? (
+              <span className="row">
+                <button
+                  className="btn btn--sm btn--secondary"
+                  onClick={() => {
+                    clear()
+                    setConfirmClear(false)
+                  }}
+                >
+                  Yes, clear all
+                </button>
+                <button className="btn btn--sm" onClick={() => setConfirmClear(false)}>
+                  Cancel
+                </button>
+              </span>
+            ) : (
+              <button className="btn btn--sm" onClick={() => setConfirmClear(true)}>
+                Clear all
+              </button>
+            )}
+          </div>
+          {entries.map((e) => (
+            <AnswerCard key={e.id} entry={e} onDelete={() => remove(e.id)} onRetry={() => retry(e)} />
+          ))}
+        </section>
+      )}
 
       {showSettings && <SettingsDialog settings={settings} update={update} onClose={() => setShowSettings(false)} />}
     </main>

@@ -111,10 +111,23 @@ a { color: var(--accent-ink); }
 .btn--icon { padding: 10px; }
 
 /* ── Answer ─────────────────────────────────────────────────── */
-.answer { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; display: flex; flex-direction: column; gap: 10px; user-select: text; }
-.answer__heading { font-size: 15px; line-height: 1.35; }
-.answer__text { font-size: 24px; line-height: 1.3; white-space: pre-wrap; }
-.answer__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.answer { position: relative; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; display: flex; flex-direction: column; gap: 10px; user-select: text; }
+.answer__heading { font-size: 13px; line-height: 1.35; color: var(--text-2); }
+.answer__text { font-size: 26px; line-height: 1.25; font-weight: 600; white-space: pre-wrap; padding-right: 28px; }
+.answer__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.answer__delete { position: absolute; top: 4px; right: 4px; padding: 6px; color: var(--text-3); }
+.answer__host { word-break: break-all; }
+.answer__problem { color: var(--error); padding-right: 28px; }
+.answer--error { border-left-color: var(--error); }
+.answer { margin: 0; }
+.compose { display: flex; flex-direction: column; gap: 8px; }
+.compose textarea { resize: none; user-select: text; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border-input); border-radius: var(--radius); padding: 10px 12px; }
+.compose__buttons { display: flex; gap: 8px; justify-content: flex-end; }
+.history { display: flex; flex-direction: column; gap: 10px; }
+.history__head { display: flex; align-items: center; justify-content: space-between; }
+.field--check { flex-direction: row; align-items: flex-start; gap: 10px; }
+.field--check input { margin-top: 4px; }
+.field--check small { display: block; }
 
 /* ── Notices, modal, motion ─────────────────────────────────── */
 .notice { padding: 10px 12px; border-radius: var(--radius); border: 1px solid; }
