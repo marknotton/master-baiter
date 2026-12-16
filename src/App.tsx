@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { AnswerCard } from "./components/AnswerCard"
 import { Menu } from "./components/Menu"
+import { Logo } from "./icons"
 import { SettingsDialog } from "./components/SettingsDialog"
 import { useAppSettings } from "./hooks/useAppSettings"
 import { useBaiter } from "./hooks/useBaiter"
@@ -88,7 +89,11 @@ export function App() {
             onExpand={() => expand(latest)}
           />
         ) : (
-          <p className="empty text-2">Paste a link below, or share one to Master Baiter.</p>
+          <div className="empty">
+            <Logo size={48} />
+            <h2>Beat your first link</h2>
+            <p className="text-2">Paste a link below, or share one to Master Baiter. Answers will collect here.</p>
+          </div>
         )}
 
         {older.length > 0 && (

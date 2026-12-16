@@ -89,6 +89,7 @@ body {
 #root { position: fixed; inset: 0; overflow-y: auto; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
 .is-web { --appbar-h: 0px; }
 .is-extension body { width: 380px; min-height: 280px; }
+.is-extension .app { min-height: 380px; }
 .is-extension #root { position: static; max-height: 600px; overflow-y: auto; }
 .is-extension, .is-extension body { height: auto; overflow: visible; }
 
@@ -105,7 +106,9 @@ a { color: var(--accent-ink); }
 .feed { flex: 1; padding: 0 16px 16px; display: flex; flex-direction: column; gap: 14px; }
 .divider { border: 0; border-top: 1px solid var(--border); margin: 2px 0; }
 .history { display: flex; flex-direction: column; gap: 10px; }
-.empty { padding-top: 56px; text-align: center; }
+.empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 24px 12px; }
+.empty h2 { font-size: 18px; }
+.empty p { max-width: 280px; }
 
 /* Pinned input: solid so cards scrolling underneath never show through */
 .footer { position: sticky; bottom: 0; z-index: 6; display: flex; gap: 8px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 2px solid var(--accent); }
