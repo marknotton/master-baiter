@@ -1,6 +1,6 @@
 import { Readability } from "@mozilla/readability"
 
-export type Article = { title: string; text: string; description?: string }
+export type Article = { title: string; text: string; description?: string; icon?: string }
 
 // ── Reader-style extraction, done in code so the model only ever sees the article ────
 // Order: JSON-LD article body (cleanest) -> Readability -> plain paragraph scrape
@@ -62,6 +62,21 @@ function jsonLdDescription(doc: Document): string {
   return ""
 }
 
+// The site's own icon, taken from the page so no third party is needed
+function pageIcon(doc: Document, base: string): string | undefined {
+  const href =
+    doc.querySelector('link[rel~="icon"][href]')?.getAttribute("href") ??
+    doc.querySelector('link[rel="apple-touch-icon"][href]')?.getAttribute("href") ??
+    doc.querySelector('link[rel="shortcut icon"][href]')?.getAttribute("href")
+  if (!href) return undefined
+  try {
+    const u = new URL(href, base)
+    return u.protocol === "https:" || u.protocol === "http:" ? u.href : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export function extractPage(html: string, url = "https://example.com/"): Article {
   const doc = new DOMParser().parseFromString(html, "text/html")
   const meta = (p: string) => doc.querySelector(`meta[property="${p}"],meta[name="${p}"]`)?.getAttribute("content")?.trim() ?? ""
@@ -97,7 +112,7 @@ export function extractPage(html: string, url = "https://example.com/"): Article
   text = compact(text)
   // A meta description is often the answer itself, so keep it when the body doesn't repeat it
   if (description && !text.includes(description.slice(0, 40))) text = `${description}\n${text}`
-  return { title: best, text, description }
+  return { title: best, text, description, icon: pageIcon(doc, url) }
 }
 
 /** Trim to a budget without cutting mid-sentence if we can help it */

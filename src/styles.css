@@ -134,7 +134,10 @@ a { color: var(--accent-ink); }
 .answer__prose { display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
 .answer__time { font-size: 11px; color: var(--text-3); white-space: nowrap; }
 .answer a, .answer__detail a { color: var(--accent-ink); }
-.answer__heading { font-size: 12px; line-height: 1.35; color: var(--text-3); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.answer__heading { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; line-height: 1.35; color: var(--text-3); overflow-wrap: anywhere; }
+.answer__heading span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-width: 0; }
+.favicon { flex: none; width: 14px; height: 14px; border-radius: 3px; margin-top: 2px; }
+.favicon--letter { display: inline-flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; color: var(--on-accent); background: var(--accent); text-transform: uppercase; }
 .answer__status { font-size: 15px; color: var(--text-2); }
 .answer__problem { color: var(--error); font-weight: 600; }
 .answer__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

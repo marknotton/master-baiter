@@ -2094,7 +2094,7 @@ dependencies = [
 
 [[package]]
 name = "master-baiter"
-version = "0.2.0"
+version = "0.4.1"
 dependencies = [
  "serde",
  "serde_json",

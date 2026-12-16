@@ -77,10 +77,11 @@ function feedCandidates(url: string, advertised: string | null): string[] {
 
 const looksLikeFeed = (text: string) => /<(rss|feed|rdf:RDF)[\s>]/i.test(text.slice(0, 600))
 
-export async function fetchArticle(
+async function ladder(
   url: string,
   fetcher: Fetcher,
   opts: { readerFallback: boolean; onStep?: (s: string) => void; log?: Log; deadline?: number },
+  seen: { icon?: string },
 ): Promise<Page | null> {
   const step = opts.onStep ?? (() => {})
   const log = opts.log ?? (() => {})
@@ -95,6 +96,7 @@ export async function fetchArticle(
   if (direct && /html|xml|text/.test(direct.contentType || "html")) {
     const a = extractPage(direct.text, direct.url)
     links = discovered(direct.text, direct.url)
+    seen.icon = a.icon
     log(`Extracted ${a.text.length.toLocaleString()} chars from the page${a.text.length < GOOD ? " (too little to use)" : ""}`)
     if (usable(a)) return { ...a, via: "page" }
     shell = direct.text
@@ -167,6 +169,13 @@ export async function fetchArticle(
   }
   log("Nothing usable from any source")
   return null
+}
+
+// Whichever rung wins, the card still gets the site's icon if the page itself told us where it is
+export async function fetchArticle(url: string, fetcher: Fetcher, opts: Parameters<typeof ladder>[2]): Promise<Page | null> {
+  const seen: { icon?: string } = {}
+  const page = await ladder(url, fetcher, opts, seen)
+  return page ? { ...page, icon: page.icon ?? seen.icon } : null
 }
 
 export { clip }

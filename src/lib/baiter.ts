@@ -8,7 +8,7 @@ import type { AppSettings, Fetcher, Usage } from "./types"
 export type Job = { id: string; original: string }
 
 export type Outcome =
-  | { id: string; ok: true; title: string; answer: string; source: string; via: string; text?: string; usage?: Usage }
+  | { id: string; ok: true; title: string; answer: string; source: string; via: string; text?: string; usage?: Usage; icon?: string }
   | { id: string; ok: false; error: string }
 
 type Hooks = {
@@ -136,6 +136,7 @@ export async function beatMany(jobs: Job[], hooks: Hooks): Promise<void> {
       via: g.page?.via ?? "search",
       text: g.page ? clip(g.page.text, 3500) : undefined,
       usage: roundUsage(usage.get(g.job.id)),
+      icon: g.page?.icon,
     })
   }
 

@@ -2,6 +2,7 @@ import { useState } from "react"
 import { LinkIcon } from "../icons"
 import { debugReport, type Entry } from "../lib/history"
 import { openExternal, runtimeLabel } from "../lib/platform"
+import { Favicon } from "./Favicon"
 import { Menu } from "./Menu"
 import { Inline, Prose, splitAnswer } from "./Prose"
 
@@ -106,7 +107,9 @@ export function AnswerCard({ entry, model, hero, onDelete, onRetry, onExpand }: 
             <button className="link-btn" onClick={toggleMore} disabled={loading}>
               {loading ? "Loading…" : open ? "Show less" : "Show more"}
             </button>
-            <p className="answer__heading">{entry.title}</p>
+            <p className="answer__heading">
+              <Favicon host={hostOf(target)} icon={entry.icon} /> <span>{entry.title}</span>
+            </p>
           </>
         )}
         {entry.status === "pending" && (
@@ -114,13 +117,17 @@ export function AnswerCard({ entry, model, hero, onDelete, onRetry, onExpand }: 
             <p className="answer__status pulse" aria-live="polite">
               {entry.step ?? "Working…"}
             </p>
-            <p className="answer__heading">{hostOf(target)}</p>
+            <p className="answer__heading">
+              <Favicon host={hostOf(target)} icon={entry.icon} /> <span>{hostOf(target)}</span>
+            </p>
           </>
         )}
         {entry.status === "error" && (
           <>
             <p className="answer__problem">{entry.error}</p>
-            <p className="answer__heading">{hostOf(target)}</p>
+            <p className="answer__heading">
+              <Favicon host={hostOf(target)} icon={entry.icon} /> <span>{hostOf(target)}</span>
+            </p>
           </>
         )}
       </div>

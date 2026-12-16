@@ -19,6 +19,8 @@ export type Entry = {
   text?: string
   via?: string
   usage?: Usage
+  /** The site's own icon, found on its page (the card falls back to a lookup service, then a letter) */
+  icon?: string
   status: EntryStatus
   step?: string
   error?: string

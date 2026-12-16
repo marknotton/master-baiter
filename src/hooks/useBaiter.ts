@@ -65,6 +65,7 @@ export function useBaiter(settings: AppSettings, ready: boolean) {
           via: o.via,
           text: o.text,
           usage: o.usage,
+          icon: o.icon,
           detail: undefined,
           step: undefined,
           error: undefined,
