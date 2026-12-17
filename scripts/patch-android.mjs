@@ -93,6 +93,10 @@ writeFileSync(
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.webkit.WebViewClient
+import android.webkit.WebSettings
 import android.os.Build
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
@@ -164,6 +168,47 @@ class MainActivity : TauriActivity() {
           notifyUpdate("error", 0, e.message ?: "Download failed")
         }
       }.start()
+    }
+
+
+    // Loads a page in a hidden WebView (the phone's own browser engine, so most bot checks let it through) and sends the
+    // finished HTML back as an 'mb-fetch' event {id, html}. html is "" when it failed or timed out.
+    @JavascriptInterface
+    fun fetchHtml(id: String, url: String) {
+      runOnUiThread {
+        val handler = Handler(Looper.getMainLooper())
+        var finished = false
+        val view = WebView(this@MainActivity)
+        fun deliver(html: String) {
+          if (finished) return
+          finished = true
+          val detail = "{id:" + org.json.JSONObject.quote(id) + ",html:" + org.json.JSONObject.quote(html) + "}"
+          webView?.evaluateJavascript("window.dispatchEvent(new CustomEvent('mb-fetch',{detail:" + detail + "}))", null)
+          view.stopLoading()
+          view.destroy()
+        }
+        // Reads the page; if it still looks like a short holding page, gives the challenge script more time (max 5 reads)
+        fun read(attempt: Int) {
+          if (finished) return
+          view.evaluateJavascript("document.documentElement.outerHTML") { raw ->
+            val html = try { org.json.JSONTokener(raw).nextValue() as? String ?: "" } catch (e: Exception) { "" }
+            if (html.length > 8000 || attempt >= 5) deliver(html) else handler.postDelayed({ read(attempt + 1) }, 1500)
+          }
+        }
+        try {
+          view.settings.javaScriptEnabled = true
+          view.settings.domStorageEnabled = true
+          view.settings.mediaPlaybackRequiresUserGesture = true
+          view.settings.cacheMode = WebSettings.LOAD_DEFAULT
+          view.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(v: WebView?, u: String?) { handler.postDelayed({ read(1) }, 1200) }
+          }
+          handler.postDelayed({ if (!finished) read(5) }, 14000)
+          view.loadUrl(url)
+        } catch (e: Exception) {
+          deliver("")
+        }
+      }
     }
 
     // True once after the launcher shortcut "Beat clipboard" was used

@@ -1,4 +1,5 @@
 import { clip, extractPage, parseFeed, parseReader, type Article } from "./extract"
+import { isAndroid, webviewFetch } from "./platform"
 import { withTimeout } from "./timeout"
 import type { Fetched, Fetcher } from "./types"
 
@@ -7,6 +8,7 @@ import type { Fetched, Fetcher } from "./types"
 //   1 the page itself            4 the real RSS/Atom feed (found from the page, then the section)
 //   2 reader service, started    5 reader result (it has been running alongside 3 and 4)
 //     now in the background      6 the Wayback Machine, a true last resort
+//   2b Android only: the page in a hidden WebView (real browser engine) when 1 was walled
 //   3 AMP / print versions       7 the page's own description (og:description, JSON-LD): a thin but honest answer
 // Only if all of that fails do we ask the AI to search, and it must not guess.
 
@@ -117,6 +119,20 @@ async function ladder(
   const reader = opts.readerFallback
     ? get(fetcher, `https://r.jina.ai/${url}`, log, { Accept: "text/plain", "X-Return-Format": "markdown" })
     : null
+
+  // 2b. Android: the plain request failed or was walled, so load it in the phone's own browser engine, which bot checks usually allow
+  if (isAndroid && !late() && (!direct || blocked || !usable(extractPage(direct.text, direct.url)))) {
+    step("Opening it like a browser…")
+    const t0 = Date.now()
+    const html = await webviewFetch(url)
+    if (html) {
+      const a = extractPage(html, url)
+      log(`Browser view returned ${html.length.toLocaleString()} chars, ${a.text.length.toLocaleString()} readable (${Date.now() - t0}ms)`)
+      seen.icon = seen.icon ?? a.icon
+      seen.image = seen.image ?? a.image
+      if (usable(a)) return { ...a, via: "page" }
+    } else if (isAndroid) log(`Browser view gave nothing (${Date.now() - t0}ms)`)
+  }
 
   // 3. Lighter versions the page points to (AMP, print)
   for (const alt of blocked ? [] : ([links.amp, links.print].filter(Boolean) as string[])) {

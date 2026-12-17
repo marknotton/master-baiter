@@ -137,7 +137,12 @@ export async function readClipboard(): Promise<string> {
 }
 
 // ── Where does the link come from? ────
-type ShareBridge = { consume: () => string; wantsClipboard: () => boolean; installApk?: (url: string) => void }
+type ShareBridge = {
+  consume: () => string
+  wantsClipboard: () => boolean
+  installApk?: (url: string) => void
+  fetchHtml?: (id: string, url: string) => void
+}
 
 // Android: the share sheet hands text to MainActivity (see scripts/patch-android.mjs), which exposes it here
 const bridge = () => (window as unknown as { MasterBaiterShare?: ShareBridge }).MasterBaiterShare
@@ -242,4 +247,26 @@ export function listenForInput(fn: (input: string) => void): () => void {
 export const openExternal = async (url: string) => {
   if (isDesktop) await (await import("@tauri-apps/plugin-opener")).openUrl(url)
   else window.open(url, "_blank", "noopener")
+}
+
+// ── Android: load a page like a browser ────
+/** Loads the page in a hidden Android WebView (real browser engine, runs the bot-check script). Null on other runtimes, on failure, or on timeout. */
+export function webviewFetch(url: string, ms = 16000): Promise<string | null> {
+  const b = bridge()
+  if (!b?.fetchHtml) return Promise.resolve(null)
+  const id = Math.random().toString(36).slice(2)
+  return new Promise((resolve) => {
+    const done = (html: string | null) => {
+      window.removeEventListener("mb-fetch", onFetch)
+      clearTimeout(timer)
+      resolve(html)
+    }
+    const onFetch = (e: Event) => {
+      const d = (e as CustomEvent<{ id: string; html: string }>).detail
+      if (d?.id === id) done(d.html || null)
+    }
+    const timer = setTimeout(() => done(null), ms)
+    window.addEventListener("mb-fetch", onFetch)
+    b.fetchHtml!(id, url)
+  })
 }
