@@ -108,13 +108,18 @@ async function ladder(
     }
   }
 
+  // A 202 (bot-check holding page) or a tiny "verify you are human" page means a whole-site challenge (a plain 403 can still be worth a feed).
+  // Guessing at RSS addresses on that same site only collects more refusals, so those rungs are skipped.
+  const blocked = !!direct && (direct.status === 202 || (direct.text.length < 6000 && BLOCKED.test(direct.text)))
+  if (blocked) log("The site is blocking plain requests, skipping its AMP and RSS guesses")
+
   // 2. Reader service starts now and runs alongside everything else, so its wait overlaps ours
   const reader = opts.readerFallback
     ? get(fetcher, `https://r.jina.ai/${url}`, log, { Accept: "text/plain", "X-Return-Format": "markdown" })
     : null
 
   // 3. Lighter versions the page points to (AMP, print)
-  for (const alt of [links.amp, links.print].filter(Boolean) as string[]) {
+  for (const alt of blocked ? [] : ([links.amp, links.print].filter(Boolean) as string[])) {
     if (late()) break
     step("Trying the simple version…")
     const res = await get(fetcher, alt, log)
@@ -125,7 +130,7 @@ async function ladder(
   }
 
   // 4. RSS / Atom: the one the page advertises first, then the section's, then common spots. Anything that isn't a feed is thrown away.
-  if (!late()) {
+  if (!late() && !blocked) {
     step("Trying the site’s RSS feed…")
     const feeds = await Promise.all(
       feedCandidates(url, links.feed).map((f) => get(fetcher, f, log, { Accept: "application/rss+xml,application/atom+xml,text/xml,*/*" })),
