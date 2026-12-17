@@ -6,7 +6,7 @@ import { UpdateBanner } from "./components/UpdateBanner"
 import { useAppSettings } from "./hooks/useAppSettings"
 import { useBaiter } from "./hooks/useBaiter"
 import { useUpdate } from "./hooks/useUpdate"
-import { currentTabUrl, initialInput, isExtension, listenForInput, setAuth } from "./lib/platform"
+import { currentTabUrl, initialInput, isExtension, listenForInput, readClipboard, setAuth } from "./lib/platform"
 import { useTheme } from "./lib/theme"
 import { parseUrls } from "./lib/urls"
 
@@ -190,8 +190,11 @@ export function App() {
         className="footer"
         onSubmit={async (e) => {
           e.preventDefault()
-          // Nothing typed: in the extension, beat the tab you're on
-          go(input.trim() || (await currentTabUrl()) || "")
+          // Back to the top so the new card is the first thing you see (the app scrolls #root, the full page scrolls the window)
+          document.getElementById("root")?.scrollTo({ top: 0, behavior: "smooth" })
+          window.scrollTo({ top: 0, behavior: "smooth" })
+          // Nothing typed: in the extension, beat the tab you're on, otherwise whatever is on the clipboard (pressing the button is a gesture, so reading is allowed)
+          go(input.trim() || (await currentTabUrl()) || (await readClipboard()))
         }}
       >
         {/* A textarea so pasted text keeps its line breaks; links are picked out of whatever is in it */}
