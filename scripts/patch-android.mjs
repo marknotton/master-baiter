@@ -182,7 +182,7 @@ class MainActivity : TauriActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
-    capture(intent)
+    try { capture(intent) } catch (e: Exception) { }
     super.onCreate(savedInstanceState)
     registerShortcut()
   }
@@ -214,8 +214,22 @@ class MainActivity : TauriActivity() {
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
-    if (capture(intent)) {
-      webView?.post { webView?.evaluateJavascript("window.dispatchEvent(new Event('mb-share'))", null) }
+    try { capture(intent) } catch (e: Exception) { }
+    announce()
+  }
+
+  // Coming back to the front (e.g. from the Google app's share sheet): the webview can be left blank, so wake it, and
+  // tell the page about anything shared that it has not picked up yet
+  override fun onResume() {
+    super.onResume()
+    webView?.onResume()
+    if (pending != null || wantsClipboard) announce()
+  }
+
+  private fun announce() {
+    webView?.post {
+      webView?.invalidate()
+      webView?.evaluateJavascript("window.dispatchEvent(new Event('mb-share'))", null)
     }
   }
 
@@ -226,7 +240,9 @@ class MainActivity : TauriActivity() {
       return true
     }
     if (intent?.action != Intent.ACTION_SEND) return false
-    val text = intent.getStringExtra(Intent.EXTRA_TEXT)
+    // Google and news apps send EXTRA_TEXT as a CharSequence (not always a String), so getStringExtra can come back null
+    var text: String? = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+    if (text.isNullOrBlank()) text = intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
     // Consume it so a recreated activity doesn't replay the share
     intent.action = Intent.ACTION_MAIN
     if (text.isNullOrBlank()) return false
