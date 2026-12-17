@@ -5,7 +5,7 @@ import { openExternal, runtimeLabel } from "../lib/platform"
 import { Favicon } from "./Favicon"
 import { siteColour } from "../lib/siteColour"
 import { Menu } from "./Menu"
-import { Inline, Prose, splitAnswer } from "./Prose"
+import { Inline, Prose, splitAnswer, splitList } from "./Prose"
 
 const hostOf = (u: string) => {
   try {
@@ -129,6 +129,24 @@ export function AnswerCard({ entry, model, thumbnails, hero, onDelete, onRetry, 
         {entry.status === "done" && (
           <>
             {(() => {
+              const list = splitList(entry.answer ?? "")
+              if (list)
+                return (
+                  <>
+                    {list.lead && (
+                      <p className="answer__text">
+                        <Inline text={list.lead} />
+                      </p>
+                    )}
+                    <ol className="answer__list">
+                      {list.items.map((item, i) => (
+                        <li key={i}>
+                          <Inline text={item} />
+                        </li>
+                      ))}
+                    </ol>
+                  </>
+                )
               const { head, rest } = splitAnswer(entry.answer ?? "")
               return (
                 <>

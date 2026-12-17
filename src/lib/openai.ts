@@ -47,7 +47,7 @@ export async function askBatch(
   )
   const json = await post(settings, "chat/completions", {
     model: settings.model,
-    max_completion_tokens: 100 + items.length * 120,
+    max_completion_tokens: 100 + items.length * 260, // room for a list answer; plain answers stay short on their own
     messages: [
       { role: "system", content: SYSTEM_PROMPT },
       { role: "user", content: user },
@@ -71,9 +71,12 @@ export function parseLines(raw: string, count: number): string[] {
       current = +m[1] - 1
       out[current] = m[2].trim()
     } else if (current >= 0 && line.trim()) {
-      out[current] += ` ${line.trim()}`
+      // List answers: "• item" lines stay on their own lines, anything else is a wrapped line of the previous text
+      const bullet = line.match(/^\s*[•*-]\s+(.*)$/)
+      out[current] += bullet ? `\n• ${bullet[1].trim()}` : ` ${line.trim()}`
     }
   }
+  for (let i = 0; i < out.length; i++) out[i] = out[i].trim()
   // A single item with a bare reply (no "1:") is still an answer
   if (count === 1 && !out[0] && raw.trim()) out[0] = raw.trim()
   return out

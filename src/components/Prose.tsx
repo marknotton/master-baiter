@@ -64,3 +64,11 @@ export function splitAnswer(raw: string, cap = 140): { head: string; rest: strin
   if (pos <= 0) return { head: first, rest: "" }
   return { head: `${t.slice(0, pos).trimEnd()}…`, rest: `…${t.slice(pos).trim()}` }
 }
+
+// ── List answers: a lead-in, then "• item" lines (see SYSTEM_PROMPT). Null when the answer is not a list. ────
+export function splitList(raw: string): { lead: string; items: string[] } | null {
+  const lines = decode(raw).split("\n")
+  const items = lines.filter((l) => /^•\s/.test(l)).map((l) => l.replace(/^•\s+/, "").trim())
+  if (items.length < 2) return null
+  return { lead: lines.filter((l) => !/^•\s/.test(l)).join(" ").trim(), items }
+}

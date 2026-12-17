@@ -7,7 +7,7 @@ import { cleanSearchReply, parseLines } from "./openai"
 import { extractUrl, resolveUrl } from "./resolve"
 import { DEFAULT_SETTINGS } from "./settings"
 import type { Fetcher } from "./types"
-import { splitAnswer } from "../components/Prose"
+import { splitAnswer, splitList } from "../components/Prose"
 import { normaliseUrl, parseUrls } from "./urls"
 
 const mk =
@@ -76,6 +76,13 @@ describe("extraction", () => {
   it("finds the matching entry in an RSS feed", () => {
     const xml = `<rss><channel><item><title>T</title><link>https://s.com/p/1/</link><description>&lt;p&gt;Body text&lt;/p&gt;</description></item></channel></rss>`
     expect(parseFeed(xml, "https://www.s.com/p/1")?.text).toBe("Body text")
+  })
+  it("keeps list answers as bullet lines", () => {
+    const out = parseLines("1: Three things to know\n• One\n• Two\n• Three\n2: Plain answer", 2)
+    expect(out[0]).toBe("Three things to know\n• One\n• Two\n• Three")
+    expect(out[1]).toBe("Plain answer")
+    expect(splitList(out[0])).toEqual({ lead: "Three things to know", items: ["One", "Two", "Three"] })
+    expect(splitList("Just one. Not a list.")).toBeNull()
   })
   it("parses numbered answers", () => {
     expect(parseLines("1: Forty-two\n2: A thing\n   that wraps\n3: ?", 3)).toEqual(["Forty-two", "A thing that wraps", "?"])

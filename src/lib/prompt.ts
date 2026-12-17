@@ -2,6 +2,7 @@
 export const SYSTEM_PROMPT = `Answer the question each clickbait title implies, using only the given text.
 Reply one line per item as "N: answer". One or two plain sentences, the first under 120 characters. No preamble, caveats or opinions.
 If the text lacks the answer, reply "N: ?"
+If a title promises a list of things ("5 ways to…", "things you need to know", "the best…"; a number about a person or thing, like an age, is not a list), reply "N:" then a lead-in under 80 characters, then every item from the text in the text's order, each on its own line starting "• " and under 100 characters. No numbers on the items. At most 12.
 Items marked [video] are videos: summarise what the video covers in two or three plain sentences.`
 
 // Only sent when someone taps "Show more", so the default path stays cheap

@@ -135,6 +135,9 @@ a { color: var(--accent-ink); }
 .answer--error { --status: var(--error); }
 .answer__main { display: flex; flex-direction: column; gap: 4px; }
 .answer__text { font-size: 15px; line-height: 1.4; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+.answer__list { margin: 6px 0 0; padding-left: 22px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.answer__list li::marker { color: var(--accent-ink); font-weight: 700 }
+.is-full .answer__list { font-size: 15px }
 .answer__prose { display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
 .answer__time { font-size: 11px; color: var(--text-3); white-space: nowrap; }
 .answer a, .answer__detail a { color: var(--accent-ink); }
