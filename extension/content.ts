@@ -119,20 +119,45 @@ function watchLink(a: HTMLAnchorElement): string {
   return id ? (short ? `https://www.youtube.com/shorts/${id}` : `https://www.youtube.com/watch?v=${id}`) : ""
 }
 
+// The hooks do NOT live inside YouTube's thumbnails any more: anything added there can break its click and hover handling.
+// Each hook is a fixed-position button on <body>, moved to the thumbnail's corner as the page scrolls.
+const tracked = new Map<HTMLAnchorElement, HTMLElement>()
+let framing = false
+
+function place() {
+  framing = false
+  const full = !!document.fullscreenElement
+  for (const [a, host] of tracked) {
+    if (!a.isConnected) {
+      host.remove()
+      tracked.delete(a)
+      continue
+    }
+    const box = (a.querySelector("yt-thumbnail-view-model, img") as HTMLElement | null) ?? a
+    const r = box.getBoundingClientRect()
+    // Hidden when off screen, tiny, under YouTube's top bar, or in full screen video
+    const show = !full && r.width > 60 && r.height > 30 && r.top >= 56 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth
+    host.style.display = show ? "flex" : "none"
+    if (show) host.style.transform = `translate(${Math.round(r.left + 6)}px,${Math.round(r.top + 6)}px)`
+  }
+}
+const schedule = () => {
+  if (framing) return
+  framing = true
+  requestAnimationFrame(place)
+}
+addEventListener("scroll", schedule, { capture: true, passive: true })
+addEventListener("resize", schedule, { passive: true })
+
 function injectYouTube() {
   document.querySelectorAll<HTMLAnchorElement>("a[href^='/watch?'], a[href^='/shorts/']").forEach((a) => {
-    const box = (a.querySelector("yt-thumbnail-view-model") ??
-      a.closest("ytd-thumbnail, yt-thumbnail-view-model") ??
-      (a.querySelector("img") ? a : null)) as HTMLElement | null
-    if (!box || box.hasAttribute(MARK) || !watchLink(a)) return
-    box.setAttribute(MARK, "1")
-    const css = getComputedStyle(box)
-    if (css.position === "static") box.style.position = "relative"
-    // A bare link around an image is inline, so the corner would be measured from the wrong place
-    if (css.display === "inline") box.style.display = "inline-block"
-    // Always visible: hover tricks were unreliable against YouTube's own thumbnail previews
-    box.append(makeButton(() => watchLink(a), "position:absolute;top:6px;left:6px;z-index:2147483647;display:flex"))
+    if (tracked.has(a) || !watchLink(a)) return
+    if (!a.querySelector("yt-thumbnail-view-model, img")) return
+    const host = makeButton(() => watchLink(a), "position:fixed;top:0;left:0;z-index:2147483647;display:none")
+    document.body.append(host)
+    tracked.set(a, host)
   })
+  schedule()
 }
 
 // ── Wiring: follow the settings live, and cope with feeds that load later ────
@@ -142,6 +167,7 @@ function scan() {
 }
 
 function removeAll() {
+  tracked.clear()
   document.querySelectorAll(`span[${MARK}]`).forEach((el) => el.remove())
   document.querySelectorAll(`[${MARK}]`).forEach((el) => el.removeAttribute(MARK))
 }
