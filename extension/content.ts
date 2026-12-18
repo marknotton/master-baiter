@@ -61,11 +61,12 @@ function makeButton(url: () => string, style: string): HTMLElement {
   const host = document.createElement("span")
   host.setAttribute(MARK, "1")
   // Explicit size so the host is visible even if the site's CSS tries something odd
-  host.style.cssText = `width:24px;height:24px;pointer-events:auto;${style}`
+  // The host box itself never takes clicks (pointer-events:none); only the visible button inside does, so the hit area is exactly the 24px square
+  host.style.cssText = `width:24px;height:24px;pointer-events:none;${style}`
   const root = host.attachShadow({ mode: "closed" })
   const css = document.createElement("style")
   css.textContent = `button{all:initial;box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:24px;height:24px;
-    border-radius:7px;background:${done ? BEATEN : BRAND};cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.35);opacity:.92;transition:transform .12s,opacity .12s}
+    pointer-events:auto;border-radius:7px;background:${done ? BEATEN : BRAND};cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.35);opacity:.92;transition:transform .12s,opacity .12s}
     button:hover,button:focus-visible{opacity:1;transform:scale(1.1)}`
   const btn = document.createElement("button")
   btn.type = "button"
@@ -145,15 +146,24 @@ function removeAll() {
   document.querySelectorAll(`[${MARK}]`).forEach((el) => el.removeAttribute(MARK))
 }
 
+// Only watch the page while a hook setting is on: with both off this script does nothing at all, so it can't touch the site
 let timer: number | undefined
-new MutationObserver(() => {
+const watcher = new MutationObserver(() => {
   window.clearTimeout(timer)
   timer = window.setTimeout(scan, 300)
-}).observe(document.documentElement, { childList: true, subtree: true })
+})
+let watching = false
+function syncWatcher() {
+  const wanted = (onReddit && !!flags.redditButtons) || (onYouTube && !!flags.youtubeButtons)
+  if (wanted && !watching) watcher.observe(document.documentElement, { childList: true, subtree: true })
+  if (!wanted && watching) watcher.disconnect()
+  watching = wanted
+}
 
 chrome.storage.local.get(["redditButtons", "youtubeButtons", "beatenKeys"]).then((f) => {
   flags = f as Flags
   beaten = new Set((f.beatenKeys as string[] | undefined) ?? [])
+  syncWatcher()
   scan()
 })
 chrome.storage.onChanged.addListener((changes, area) => {
@@ -164,5 +174,6 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (changes.beatenKeys) beaten = new Set((changes.beatenKeys.newValue as string[] | undefined) ?? [])
   // Clear everything then re-add what is still switched on
   removeAll()
+  syncWatcher()
   scan()
 })
