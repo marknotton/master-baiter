@@ -10,6 +10,7 @@ import type { Fetcher } from "./types"
 import { splitAnswer, splitList } from "../components/Prose"
 import { normaliseUrl, parseUrls } from "./urls"
 import { isListTitle } from "./baiter"
+import { listDigest } from "./extract"
 
 const mk =
   (map: Record<string, { url?: string; text?: string; status?: number }>): Fetcher =>
@@ -90,6 +91,13 @@ describe("extraction", () => {
     expect(isListTitle("Top 3 actors for the role")).toBe(true)
     expect(isListTitle("102-year-old lady has a secret")).toBe(false)
     expect(isListTitle("Shares fall 15% after the announcement")).toBe(false)
+  })
+  it("digests a list article into one heading and lead per item", () => {
+    const body = "A long enough paragraph that describes the item in some detail for the reader here."
+    const text = `Intro paragraph that is long enough to be body text, not a heading, and ends with a full stop.\nAlpha — UK\n${body}\nBeta — France\n${body}\nGamma — Japan\n${body}`
+    const d = listDigest(text) ?? ""
+    expect(d.split("\n").filter((l) => /—/.test(l))).toHaveLength(3)
+    expect(listDigest("Just one paragraph that is long enough to be body text and nothing else at all.")).toBeNull()
   })
   it("parses numbered answers", () => {
     expect(parseLines("1: Forty-two\n2: A thing\n   that wraps\n3: ?", 3)).toEqual(["Forty-two", "A thing that wraps", "?"])

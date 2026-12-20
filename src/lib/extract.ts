@@ -198,3 +198,20 @@ export function parseFeed(xml: string, pageUrl: string): Article | null {
   }
   return null
 }
+
+// ── List articles: one heading plus the start of its paragraph per item ────
+// A "12 best…" article spreads its items over thousands of characters, so a plain cut-off would lose the later ones.
+// Headings are short lines that don't end like a sentence. Null when there aren't enough to look like a list.
+export function listDigest(text: string): string | null {
+  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean)
+  const isHeading = (l: string) => l.length >= 4 && l.length <= 90 && !/[.!?:,;]$/.test(l) && !/commission|getty|images?$|shutterstock|photo/i.test(l)
+  const out: string[] = []
+  let count = 0
+  for (let i = 0; i < lines.length; i++) {
+    if (!isHeading(lines[i])) continue
+    const body = lines.slice(i + 1).find((l) => !isHeading(l) && l.length > 60)
+    out.push(body ? `${lines[i]}\n${body.slice(0, 180)}` : lines[i])
+    count++
+  }
+  return count >= 3 ? out.join("\n") : null
+}

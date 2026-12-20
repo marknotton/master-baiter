@@ -1,4 +1,4 @@
-import { clip } from "./extract"
+import { clip, listDigest } from "./extract"
 import { fetchArticle, type Page } from "./fetchPage"
 import { VIDEO_BUDGET, fetchYouTube, youtubeId } from "./youtube"
 import { withTimeout } from "./timeout"
@@ -184,7 +184,7 @@ export async function beatMany(jobs: Job[], hooks: Hooks): Promise<void> {
         settings,
         chunk.map((g) => ({
           title: g.page!.title,
-          text: g.page!.text,
+          text: !g.page!.video && isListTitle(g.page!.title) ? (listDigest(g.page!.text) ?? g.page!.text) : g.page!.text,
           video: g.page!.video,
           max: g.page!.video ? VIDEO_BUDGET : isListTitle(g.page!.title) ? LIST_CHARS : undefined,
         })),
