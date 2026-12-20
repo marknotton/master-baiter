@@ -39,10 +39,16 @@ type Hooks = {
 
 const FIRST_PASS_CHARS = 2800 // about 700 tokens: titles of this kind are answered near the top
 const RETRY_CHARS = 9000
+const LIST_CHARS = 9000 // list articles spread their items over the whole page, so they get the longer window straight away
 const BATCH_SIZE = 8
 const PARALLEL = 4
 const JOB_MS = 40000 // after this we stop climbing the fallback ladder and use what we have
 const HARD_MS = 50000 // and after this the link is marked failed, whatever is still running
+
+// "12 best chocolates", "Top 5 …", "7 things …": a count of items, not an age, price, percentage or date
+export const isListTitle = (title: string) =>
+  /\b([3-9]|[1-4]\d|50)\b(?![-\s]?(year|yr|%|percent|million|billion|k\b|st\b|nd\b|rd\b|th\b|am\b|pm\b|minutes?|hours?|days?|weeks?|months?))/i.test(title) ||
+  /\b(top|best|ranked)\s+\d/i.test(title)
 
 const hostOf = (u: string) => {
   try {
@@ -180,7 +186,7 @@ export async function beatMany(jobs: Job[], hooks: Hooks): Promise<void> {
           title: g.page!.title,
           text: g.page!.text,
           video: g.page!.video,
-          max: g.page!.video ? VIDEO_BUDGET : undefined,
+          max: g.page!.video ? VIDEO_BUDGET : isListTitle(g.page!.title) ? LIST_CHARS : undefined,
         })),
         FIRST_PASS_CHARS,
         blog,

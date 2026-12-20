@@ -9,6 +9,7 @@ import { DEFAULT_SETTINGS } from "./settings"
 import type { Fetcher } from "./types"
 import { splitAnswer, splitList } from "../components/Prose"
 import { normaliseUrl, parseUrls } from "./urls"
+import { isListTitle } from "./baiter"
 
 const mk =
   (map: Record<string, { url?: string; text?: string; status?: number }>): Fetcher =>
@@ -83,6 +84,12 @@ describe("extraction", () => {
     expect(out[1]).toBe("Plain answer")
     expect(splitList(out[0])).toEqual({ lead: "Three things to know", items: ["One", "Two", "Three"] })
     expect(splitList("Just one. Not a list.")).toBeNull()
+  })
+  it("spots list titles but not ages or prices", () => {
+    expect(isListTitle("12 popular international candy bars we need in the USA")).toBe(true)
+    expect(isListTitle("Top 3 actors for the role")).toBe(true)
+    expect(isListTitle("102-year-old lady has a secret")).toBe(false)
+    expect(isListTitle("Shares fall 15% after the announcement")).toBe(false)
   })
   it("parses numbered answers", () => {
     expect(parseLines("1: Forty-two\n2: A thing\n   that wraps\n3: ?", 3)).toEqual(["Forty-two", "A thing that wraps", "?"])
