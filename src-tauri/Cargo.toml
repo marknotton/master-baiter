@@ -1,6 +1,6 @@
 [package]
 name = "master-baiter"
-version = "0.4.12"
+version = "0.4.13"
 description = "Skip the clickbait. Get only the answer."
 edition = "2021"
 
