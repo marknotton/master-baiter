@@ -45,10 +45,19 @@ const PARALLEL = 4
 const JOB_MS = 40000 // after this we stop climbing the fallback ladder and use what we have
 const HARD_MS = 50000 // and after this the link is marked failed, whatever is still running
 
-// "12 best chocolates", "Top 5 …", "7 things …": a count of items, not an age, price, percentage or date
+// Does the headline imply a list of things? A count ("12 best…", "five ways…", "Top 5"), or list wording with no count
+// ("things you need to know", "the best…", "reasons why…"). Not an age, price, percentage or date. The AI makes the final call;
+// this only decides whether to send the whole list article (one line per item) instead of the first few paragraphs.
+const WORD_NUMBERS = "three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty|thirty"
+const LIST_WORDS =
+  "things|ways|reasons|ideas|tips|facts|signs|rules|steps|lessons|mistakes|myths|questions|secrets|hacks|features|changes|best|worst|top|biggest|greatest|must|ranked|ranking|every|all the|need to know|here(?:'|’)s what|list of"
 export const isListTitle = (title: string) =>
   /\b([3-9]|[1-4]\d|50)\b(?![-\s]?(year|yr|%|percent|million|billion|k\b|st\b|nd\b|rd\b|th\b|am\b|pm\b|minutes?|hours?|days?|weeks?|months?))/i.test(title) ||
-  /\b(top|best|ranked)\s+\d/i.test(title)
+  new RegExp(`\\b(${WORD_NUMBERS})\\b\\s+(?!years?\\b|months?\\b|days?\\b|weeks?\\b)\\w+`, "i").test(title) ||
+  new RegExp(`\\b(${LIST_WORDS})\\b`, "i").test(title)
+
+// The text the AI reads: for list headlines, one heading + lead per item so no item is cut off
+const asked = (p: { title: string; text: string; video?: boolean }) => (!p.video && isListTitle(p.title) ? (listDigest(p.text) ?? p.text) : p.text)
 
 const hostOf = (u: string) => {
   try {
@@ -184,7 +193,7 @@ export async function beatMany(jobs: Job[], hooks: Hooks): Promise<void> {
         settings,
         chunk.map((g) => ({
           title: g.page!.title,
-          text: !g.page!.video && isListTitle(g.page!.title) ? (listDigest(g.page!.text) ?? g.page!.text) : g.page!.text,
+          text: asked(g.page!),
           video: g.page!.video,
           max: g.page!.video ? VIDEO_BUDGET : isListTitle(g.page!.title) ? LIST_CHARS : undefined,
         })),
@@ -205,7 +214,7 @@ export async function beatMany(jobs: Job[], hooks: Hooks): Promise<void> {
         const second = longer.length
           ? await askBatch(
               settings,
-              longer.map((n) => ({ title: chunk[n].page!.title, text: chunk[n].page!.text })),
+              longer.map((n) => ({ title: chunk[n].page!.title, text: asked(chunk[n].page!) })),
               RETRY_CHARS,
               blog,
               (u) =>

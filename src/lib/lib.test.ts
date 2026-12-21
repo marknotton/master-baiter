@@ -91,6 +91,9 @@ describe("extraction", () => {
     expect(isListTitle("Top 3 actors for the role")).toBe(true)
     expect(isListTitle("102-year-old lady has a secret")).toBe(false)
     expect(isListTitle("Shares fall 15% after the announcement")).toBe(false)
+    expect(isListTitle("Five things you need to know before chapter 3")).toBe(true)
+    expect(isListTitle("The best chocolates in the world")).toBe(true)
+    expect(isListTitle("Minister resigns after scandal")).toBe(false)
   })
   it("digests a list article into one heading and lead per item", () => {
     const body = "A long enough paragraph that describes the item in some detail for the reader here."
