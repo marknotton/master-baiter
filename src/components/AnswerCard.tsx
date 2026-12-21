@@ -4,6 +4,7 @@ import { aiPrompt, debugReport, type Entry } from "../lib/history"
 import { openExternal, runtimeLabel } from "../lib/platform"
 import { Favicon } from "./Favicon"
 import { siteColour } from "../lib/siteColour"
+import { parseUrls } from "../lib/urls"
 import { Menu } from "./Menu"
 import { Inline, Prose, splitAnswer, splitList } from "./Prose"
 
@@ -245,6 +246,8 @@ export function AnswerCard({ entry, model, thumbnails, hero, onDelete, onRetry, 
               onSelect: () => copy("prompt", aiPrompt(entry)),
               hidden: entry.status !== "done",
             },
+            // The link as it was shared (a Reddit or Google share link stays as it was), not the page it led to
+            { label: copied === "link" ? "Copied" : "Copy original link", onSelect: () => copy("link", parseUrls(entry.original)[0] ?? entry.original) },
             { label: debug ? "Hide debug info" : "Show debug info", onSelect: () => setDebug((v) => !v), hidden: !entry.log?.length },
             { label: "Copy debug info", onSelect: () => copy("debug", report()), hidden: !entry.log?.length },
             { divider: true },
