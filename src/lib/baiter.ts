@@ -48,11 +48,11 @@ const HARD_MS = 50000 // and after this the link is marked failed, whatever is s
 // Does the headline imply a list of things? A count ("12 best…", "five ways…", "Top 5"), or list wording with no count
 // ("things you need to know", "the best…", "reasons why…"). Not an age, price, percentage or date. The AI makes the final call;
 // this only decides whether to send the whole list article (one line per item) instead of the first few paragraphs.
-const WORD_NUMBERS = "three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty|thirty"
+const WORD_NUMBERS = "two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|hundred"
 const LIST_WORDS =
   "things|ways|reasons|ideas|tips|facts|signs|rules|steps|lessons|mistakes|myths|questions|secrets|hacks|features|changes|best|worst|top|biggest|greatest|must|ranked|ranking|every|all the|need to know|here(?:'|’)s what|list of"
 export const isListTitle = (title: string) =>
-  /\b([3-9]|[1-4]\d|50)\b(?![-\s]?(year|yr|%|percent|million|billion|k\b|st\b|nd\b|rd\b|th\b|am\b|pm\b|minutes?|hours?|days?|weeks?|months?))/i.test(title) ||
+  /\b([2-9]|[1-9]\d)\b(?![-\s]?(year|yr|%|percent|million|billion|k\b|st\b|nd\b|rd\b|th\b|am\b|pm\b|minutes?|hours?|days?|weeks?|months?))/i.test(title) ||
   new RegExp(`\\b(${WORD_NUMBERS})\\b\\s+(?!years?\\b|months?\\b|days?\\b|weeks?\\b)\\w+`, "i").test(title) ||
   new RegExp(`\\b(${LIST_WORDS})\\b`, "i").test(title)
 

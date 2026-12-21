@@ -93,6 +93,8 @@ describe("extraction", () => {
     expect(isListTitle("Shares fall 15% after the announcement")).toBe(false)
     expect(isListTitle("Five things you need to know before chapter 3")).toBe(true)
     expect(isListTitle("The best chocolates in the world")).toBe(true)
+    expect(isListTitle("Two runners up for the casting")).toBe(true)
+    expect(isListTitle("My top ten picks")).toBe(true)
     expect(isListTitle("Minister resigns after scandal")).toBe(false)
   })
   it("digests a list article into one heading and lead per item", () => {
