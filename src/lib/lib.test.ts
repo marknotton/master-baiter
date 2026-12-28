@@ -104,6 +104,11 @@ describe("extraction", () => {
     expect(d.split("\n").filter((l) => /—/.test(l))).toHaveLength(3)
     expect(listDigest("Just one paragraph that is long enough to be body text and nothing else at all.")).toBeNull()
   })
+  it("turns self-numbered list items into a list starting at item one", () => {
+    const out = parseLines("1: Banned from April.\n2: A criminal offence.\n3: No vending machines.", 1)
+    expect(out[0]).toBe("• Banned from April.\n• A criminal offence.\n• No vending machines.")
+    expect(splitList(out[0])?.items).toHaveLength(3)
+  })
   it("parses numbered answers", () => {
     expect(parseLines("1: Forty-two\n2: A thing\n   that wraps\n3: ?", 3)).toEqual(["Forty-two", "A thing that wraps", "?"])
   })

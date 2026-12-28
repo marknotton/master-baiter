@@ -64,19 +64,29 @@ export async function askBatch(
 
 export function parseLines(raw: string, count: number): string[] {
   const out: string[] = Array(count).fill("")
+  // Items the model numbered itself ("1: …", "2: …") instead of using "• ": the first one landed in the answer's own slot
+  const numbered: boolean[] = Array(count).fill(false)
   let current = -1
   for (const line of raw.split("\n")) {
     const m = line.match(/^\s*#?(\d+)\s*[:.)-]\s*(.*)$/)
     if (m && +m[1] >= 1 && +m[1] <= count) {
       current = +m[1] - 1
       out[current] = m[2].trim()
+    } else if (m && current >= 0 && +m[1] > count) {
+      // A number past the last link is a list item of the current answer: keep it on its own line
+      numbered[current] = true
+      out[current] += `\n• ${m[2].trim()}`
     } else if (current >= 0 && line.trim()) {
       // List answers: "• item" lines stay on their own lines, anything else is a wrapped line of the previous text
       const bullet = line.match(/^\s*[•*-]\s+(.*)$/)
       out[current] += bullet ? `\n• ${bullet[1].trim()}` : ` ${line.trim()}`
     }
   }
-  for (let i = 0; i < out.length; i++) out[i] = out[i].trim()
+  for (let i = 0; i < out.length; i++) {
+    out[i] = out[i].trim()
+    // "1: first" followed by "2: second"…: the first line is item 1, not a headline, so it joins the list
+    if (numbered[i] && out[i] && !out[i].startsWith("•")) out[i] = `• ${out[i]}`
+  }
   // A single item with a bare reply (no "1:") is still an answer
   if (count === 1 && !out[0] && raw.trim()) out[0] = raw.trim()
   return out
